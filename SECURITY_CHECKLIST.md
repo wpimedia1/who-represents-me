@@ -16,6 +16,7 @@ This checklist is for this repository's current scope (Streamlit civic lookup ap
 - Restrict outbound network to required hosts: `v3.openstates.org`, `api.congress.gov`, and `nominatim.openstreetmap.org`.
 - Apply request timeouts for all external calls.
 - Apply conservative retry behavior only for transient rate limits.
+- Keep public Nominatim traffic at or below 1 request per second for the whole app (enforced in `streamlit_app.py`).
 
 ## 3) Input and Output Safety
 - Treat all user-provided location strings as untrusted input.
@@ -31,7 +32,9 @@ This checklist is for this repository's current scope (Streamlit civic lookup ap
 ## 5) State and Abuse Controls
 - Prevent duplicate submissions while a request is in-flight.
 - Ensure refresh/re-entry does not crash state handling.
-- Add rate limiting upstream (proxy/CDN) to reduce abuse and scraping pressure.
+- In-app limits: per-session cooldown and an app-wide lookup cap (`SESSION_COOLDOWN_SECONDS`, `GLOBAL_MAX_LOOKUPS_PER_MINUTE`). These counters live in one process and reset on restart.
+- Add rate limiting upstream (proxy/CDN) when the hosting platform allows it.
+- Never cache upstream error responses.
 
 ## 6) Mobile and UX Resilience
 - Validate key actions on narrow viewports before release.
