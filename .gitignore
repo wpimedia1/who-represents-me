@@ -208,3 +208,9 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Frontend dependencies, builds, and local browser artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/.playwright-cli/
+frontend/output/

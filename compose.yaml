@@ -1,0 +1,9 @@
+services:
+  civic:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      OPEN_API_KEY: ${OPEN_API_KEY:?Set OPEN_API_KEY in your environment}
+      CONGRESS_API_KEY: ${CONGRESS_API_KEY:-}
+    restart: unless-stopped
