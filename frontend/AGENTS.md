@@ -1,6 +1,8 @@
 # District Workspace Instructions
 
-The default route is now the live React/Flask site. Keep the labeled sample behind `?demo=1`. The Python server and Dockerfile at the repository root are the complete deployment target; the Sites adapter below serves static/demo content only, not live APIs.
+The public product name is exactly "My Rep" and its canonical domain is https://my-rep.app. Use that name in UI branding, page titles, social metadata/images, and WebSite structured data. The GitHub repository remains who-represents-me; do not confuse its identifier with the product name or rename its links.
+
+The production target is the root Cloudflare Worker configuration for https://my-rep.app. The native API is in cloudflare/; React is prerendered into frontend/dist/client. Never deploy frontend/ source files as public assets. Python and Docker remain local alternatives. The sample is /demo, with ?demo=1 redirected by the production Worker, and must remain noindex. The Sites adapter below is static/demo-only, not the production API.
 
 Selected direction: Product Design option 2, the district workspace. The user specifically wants districts shown visually. Preserve the search/profile sidebar, large interactive district map, selected profile/contact region, and bills table. Use sourced district geometry, and distinguish sample profiles from live officials. API credentials must stay server-side.
 

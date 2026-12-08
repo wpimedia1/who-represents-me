@@ -12,6 +12,15 @@
   --line: #dce3e6;
   --muted: #58656d;
 }
+.site-footer { padding: 24px 30px; border-top: 1px solid var(--line); background: #fff; font-size: 12px; line-height: 1.7; color: var(--muted); }
+.site-footer nav { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 12px 0; }
+.info-page { max-width: 860px; padding: 48px 24px 70px; margin: auto; line-height: 1.8; }
+.info-page h1 { font-size: clamp(30px, 4vw, 46px); line-height: 1.15; margin: 18px 0; }
+.info-page section { margin-top: 32px; }
+.info-page h2 { font-size: 23px; margin-bottom: 12px; }
+.info-cta { margin-left: auto; font-size: 14px; }
+.map-loading { display: grid; place-items: center; background: #e6eeed; }
+@media (max-width: 500px) { .info-cta { font-size: 11px; } .site-footer { padding: 20px; } }
 
 .welcome {
   padding: 45px 15px;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   Landmark,
   MapPin,
@@ -12,7 +12,7 @@ import {
   ExternalLink,
   UserRound,
 } from "lucide-react";
-import { DistrictMap } from "./Workspace.jsx";
+const DistrictMap = lazy(() => import('./Workspace.jsx').then(module => ({ default: module.DistrictMap })));
 
 async function api(path, body, signal) {
   const response = await fetch(path, {
@@ -42,6 +42,9 @@ function Portrait({ person, large = false }) {
       className={large ? "portrait" : ""}
       src={person.image}
       alt={large ? person.name : ""}
+      width={large ? 132 : 60}
+      height={large ? 159 : 74}
+      loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
     />
@@ -177,7 +180,7 @@ export default function LiveWorkspace() {
       <header className="topbar">
         <a className="brand" href="/">
           <Landmark size={25} />
-          Who Represents Me
+          My Rep
         </a>
         <span className="workspace-title">District workspace</span>
         <button
@@ -289,13 +292,15 @@ export default function LiveWorkspace() {
                 Enter your location to see your legislators, explore district
                 boundaries, and follow their recent bills.
               </p>
-              <a href="/?demo=1">
+              <a href="/demo">
                 Explore the sample workspace
                 <ArrowUpRight size={16} />
               </a>
               <div className="welcome-map">
                 <img
                   src="/assets/district-preview.png"
+                  width="1018"
+                  height="344"
                   alt="Example of a highlighted Detroit district on a street map"
                 />
                 <span>Example map · Detroit</span>
@@ -338,7 +343,7 @@ export default function LiveWorkspace() {
                   ))}
                 </div>
               )}
-              <DistrictMap
+              <Suspense fallback={<section className="map-section map-loading" role="status">Loading the district map...</section>}><DistrictMap
                 live
                 location={data.location}
                 chamber={person?.chamber}
@@ -346,7 +351,7 @@ export default function LiveWorkspace() {
                 districtLabel={
                   person ? (person.chamber === 'federal-senate' ? 'Statewide representation' : `${chamber(person)} district ${person.district}`) : ""
                 }
-              />
+              /></Suspense>
               <div className="boundary-source">
                 <span>
                   {loadingDetails
@@ -543,7 +548,7 @@ export default function LiveWorkspace() {
           >
             <X size={20} />
           </button>
-          <p className="eyebrow">WHO REPRESENTS ME</p>
+          <p className="eyebrow">MY REP</p>
           <h2 id="dialog-title">
             {modal.type === "bill"
               ? modal.bill.title

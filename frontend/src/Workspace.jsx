@@ -289,7 +289,7 @@ export default function Workspace() {
       <header className="topbar">
         <a href="/" className="brand">
           <Landmark size={25} strokeWidth={1.8} />
-          Who Represents Me
+          My Rep
         </a>
         <span className="workspace-title">District workspace</span>
         <button
@@ -588,7 +588,7 @@ export default function Workspace() {
           >
             <X size={20} />
           </button>
-          <p className="eyebrow">WHO REPRESENTS ME</p>
+          <p className="eyebrow">MY REP</p>
           <h2 id="dialog-title">
             {modal.type === "bill"
               ? modal.bill[1]

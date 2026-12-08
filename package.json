@@ -1,0 +1,23 @@
+{
+  "name": "my-rep-production",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm --prefix frontend ci && npm --prefix frontend run build:production && npm run types",
+    "dev": "wrangler dev --port 8787 --var LOCAL_DEV:true",
+    "types": "wrangler types cloudflare/generated/bindings.d.ts --include-runtime=false",
+    "deploy": "npm run build && wrangler deploy",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "verify:release": "node scripts/verify-release.mjs",
+    "dry-run": "wrangler deploy --dry-run --outdir .wrangler/dry-run"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.4",
+    "@cloudflare/workers-types": "5.20261207.1",
+    "sharp": "0.35.6",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.171.1"
+  }
+}

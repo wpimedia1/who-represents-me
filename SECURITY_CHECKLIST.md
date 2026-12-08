@@ -1,6 +1,6 @@
 # Security Checklist for Public Deployment
 
-This checklist covers the live React/Flask civic lookup site and the retained local Streamlit app. It is a release guide, not a claim that hosting-level controls have already been configured.
+This checklist covers the production React/Cloudflare Workers civic lookup site and the retained local Streamlit app. It is a release guide, not a claim that hosting-level controls have already been configured.
 
 ## 1) Secrets and API Keys
 - Keep `.streamlit/secrets.toml` out of source control (already in `.gitignore`).
@@ -16,8 +16,8 @@ This checklist covers the live React/Flask civic lookup site and the retained lo
 - Enforce HTTPS end-to-end.
 - Server outbound hosts include `v3.openstates.org`, `api.congress.gov`, `nominatim.openstreetmap.org`, and `tigerweb.geo.census.gov`. Browsers also retrieve OpenStreetMap tiles and provider-supplied official photos.
 - Apply request timeouts for all external calls.
-- Apply conservative retry behavior only for transient rate limits.
-- Keep public Nominatim traffic at or below 1 request per second for the whole app (enforced separately in `server.py` and `streamlit_app.py`). Do not run multiple replicas against that service without a shared limiter.
+- Do not retry blindly; expose provider outages and Retry-After for user-initiated recovery.
+- Keep public Nominatim traffic below 1 request per second globally. The production Durable Object persists timing across eviction and prevents overlapping calls. Legacy Python alternatives have process-local limits and must not be scaled independently against that public service.
 
 ## 3) Input and Output Safety
 - Treat all user-provided location strings as untrusted input.
@@ -35,7 +35,7 @@ This checklist covers the live React/Flask civic lookup site and the retained lo
 ## 5) State and Abuse Controls
 - Prevent duplicate submissions while a request is in-flight.
 - Ensure refresh/re-entry does not crash state handling.
-- Live API: shared 40-request/minute cap, 4096-byte request limit, browser in-flight guard, and process-local bounded cache. Legacy Streamlit additionally uses `SESSION_COOLDOWN_SECONDS` and `GLOBAL_MAX_LOOKUPS_PER_MINUTE`. Counters reset on restart.
+- Production API: shared 40-request/minute cap, 4096-byte streamed request limit, browser in-flight guard, and entry-bounded memory caches. Durable Object rate counters survive eviction. Legacy Python limits remain process-local.
 - Add rate limiting upstream (proxy/CDN) when the hosting platform allows it.
 - Never cache upstream error responses.
 
@@ -51,7 +51,7 @@ This checklist covers the live React/Flask civic lookup site and the retained lo
 ## 8) Logging, Monitoring, and Incident Readiness
 - Log request failures and status codes without sensitive payloads.
 - Alert on sustained 4xx/5xx/429 spikes.
-- Keep a rollback procedure (branch/tag) for rapid restore.
+- Keep a rollback procedure (branch/tag) for rapid restore. Preserve Durable Object bindings and migrations when rolling back code; see DEPLOYMENT.md.
 
 ## 9) Verification Gates Before Release
 - Run the full automated test suite.
@@ -59,3 +59,11 @@ This checklist covers the live React/Flask civic lookup site and the retained lo
 - Confirm OpenStates key appears only in headers.
 - Confirm Congress key behavior remains intentionally query-based unless endpoint verification proves header parity.
 - Recheck docs and deployment commands against actual entrypoint file names.
+
+## Cloudflare Release Controls
+- Store provider keys as Worker Secrets, never build variables or plaintext dashboard variables.
+- Verify the public build-info.json against the local source-tree hash, not just the Git commit when the worktree is dirty.
+- Automatic invocation logs and traces are disabled; sanitized API route/status/duration logs remain enabled. Review account-level logging and log retention separately.
+- Configure operator alerts and edge abuse controls for sustained error/429 spikes; these account-level actions are not automated by this repository.
+- Protect Cloudflare, GitHub, registrar, and recovery accounts with MFA and least privilege. Restrict production deployment permissions.
+- Robots exclusions and noindex are not authentication; keep all credentials and private files out of public assets.
