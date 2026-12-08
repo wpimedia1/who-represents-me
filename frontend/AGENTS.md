@@ -1,15 +1,9 @@
-# District Workspace Instructions
+# My Rep Frontend Instructions
 
-The public product name is exactly "My Rep" and its canonical domain is https://my-rep.app. Use that name in UI branding, page titles, social metadata/images, and WebSite structured data. The GitHub repository remains who-represents-me; do not confuse its identifier with the product name or rename its links.
+Follow the root AGENTS.md. Public product name is exactly My Rep; repository name remains who-represents-me.
 
-The production target is the root Cloudflare Worker configuration for https://my-rep.app. The native API is in cloudflare/; React is prerendered into frontend/dist/client. Never deploy frontend/ source files as public assets. Python and Docker remain local alternatives. The sample is /demo, with ?demo=1 redirected by the production Worker, and must remain noindex. The Sites adapter below is static/demo-only, not the production API.
+Preserve selected Product Design option 2: search/profile sidebar, sourced district map, profile/contacts, and bills. Maintain desktop and mobile usability. DistrictMap.jsx is shared by the live UI and explicitly labeled noindex demo; the live UI must not import fictional profiles.
 
-Selected direction: Product Design option 2, the district workspace. The user specifically wants districts shown visually. Preserve the search/profile sidebar, large interactive district map, selected profile/contact region, and bills table. Use sourced district geometry, and distinguish sample profiles from live officials. API credentials must stay server-side.
+Use frontend/src for UI. Root Workers serves prerendered frontend/dist/client and the API. No Sites adapter, Flask server, or Streamlit entry point is supported. Run the server and browser verification rather than asking the user to do it when tools are available.
 
-Run the local server yourself and open the preview in the browser available to this environment. Do not give the user server-start instructions when you can run it.
-
-Before making substantial visual changes, use the Product Design plugin's `get-context` skill when the visual source is unclear or no longer matches the current goal. When the user gives durable prototype-specific design feedback, preferences, or decisions, record them in `AGENTS.md`.
-
-When implementing from a selected generated mock, treat that image as the source of truth for layout, component anatomy, density, spacing, color, typography, visible content, and hierarchy.
-
-Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts/prepare-sites-build.mjs`, and `tests/sites-worker.test.mjs` intact so the same local prototype can be handed to Sites. Before a Sites handoff, run `npm run build` and `npm run test:sites`; the build must leave `dist/client/index.html`, `dist/server/index.js`, and `dist/.openai/hosting.json`.
+Before meaningful visual redesign, inspect the selected design reference; do not invent a new visual direction. Record durable user design decisions here. Run the complete browser suite after UI changes. Current metadata must use My Rep in titles, OG identity, WebSite structured data, and social images.

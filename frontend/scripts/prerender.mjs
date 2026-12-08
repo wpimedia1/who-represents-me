@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -7,7 +8,7 @@ import { render } from '../dist/prerender/entry-server.js';
 import { pages, updated } from '../src/pages.mjs';
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const config = JSON.parse(await readFile(path.join(root, 'wrangler.jsonc'), 'utf8'));
-const site = process.env.SITE_URL || config.vars.SITE_URL;
+const site = config.vars.SITE_URL;
 const production = process.argv.includes('--production');
 let parsed; try { parsed = new URL(site); } catch { throw new Error('A valid SITE_URL is required.'); }
 if (parsed.protocol !== 'https:' || parsed.pathname !== '/' || parsed.search || parsed.hash || parsed.username || parsed.password || /localhost|example\.|placeholder/.test(parsed.hostname)) throw new Error('SITE_URL must be the real HTTPS origin.');
@@ -32,7 +33,7 @@ await writeFile(path.join(out, 'llms.txt'), `# My Rep\n\n> Independent U.S. repr
 await mkdir(path.join(root, 'cloudflare/generated'), { recursive: true });
 await writeFile(path.join(root, 'cloudflare/generated/security.json'), JSON.stringify({ hashes, site, production }));
 // Hash source inputs, not private configuration, build outputs, or the evidence report itself.
-const paths = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: root }).toString().split('\0').filter(Boolean).filter(p => p !== 'RELEASE_VERIFICATION.md').sort();
+const paths = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: root }).toString().split('\0').filter(Boolean).filter(p => p !== 'RELEASE_VERIFICATION.md' && existsSync(path.join(root, p)) ).sort();
 const digest = createHash('sha256');
 for (const p of paths) { digest.update(p + '\0'); digest.update(await readFile(path.join(root, p))); }
 const release = { builtAt: new Date().toISOString(), sourceCommit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root }).toString().trim(), sourceTreeSha256: digest.digest('hex'), dirty: Boolean(execFileSync('git', ['status', '--porcelain'], { cwd: root }).toString().trim()), site, production, pages: indexable.map(p => p.path) };

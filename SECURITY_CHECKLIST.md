@@ -1,69 +1,40 @@
-# Security Checklist for Public Deployment
+# My Rep Security Checklist
 
-This checklist covers the production React/Cloudflare Workers civic lookup site and the retained local Streamlit app. It is a release guide, not a claim that hosting-level controls have already been configured.
+This is the release/operations checklist for the single Cloudflare Workers application. Checked source behavior is not a claim that every account-level control has been configured.
 
-## 1) Secrets and API Keys
-- Keep `.streamlit/secrets.toml` out of source control (already in `.gitignore`).
-- Use distinct keys per environment (dev/stage/prod).
-- Rotate keys immediately if leaked in logs, screenshots, or issue threads.
-- Do not print secrets in UI, stack traces, or structured logs.
-- OpenStates key is sent in `X-Api-Key` header (preferred for URL hygiene).
-- Congress.gov currently uses `api_key` query parameter for compatibility.
-- Redact `api_key` in outbound proxies and HTTP tracing. An inbound reverse proxy normally does not see server-to-provider URLs. Disable request-body logging to avoid retaining searched addresses.
-- Keep keys out of browser bundles, `VITE_*` variables, images, and container layers.
+## Secrets and Transport
 
-## 2) Transport and Network
-- Enforce HTTPS end-to-end.
-- Server outbound hosts include `v3.openstates.org`, `api.congress.gov`, `nominatim.openstreetmap.org`, and `tigerweb.geo.census.gov`. Browsers also retrieve OpenStreetMap tiles and provider-supplied official photos.
-- Apply request timeouts for all external calls.
-- Do not retry blindly; expose provider outages and Retry-After for user-initiated recovery.
-- Keep public Nominatim traffic below 1 request per second globally. The production Durable Object persists timing across eviction and prevents overlapping calls. Legacy Python alternatives have process-local limits and must not be scaled independently against that public service.
+- Use your own OPEN_API_KEY and CONGRESS_API_KEY as Worker Secrets, or ignored .dev.vars for local development. Never VITE_* variables, source, screenshots, issue text, or build output.
+- OpenStates sends X-Api-Key. Congress.gov intentionally sends api_key in the outbound query for compatibility. Do not migrate transport without endpoint verification.
+- Redact query credentials in outbound proxies/tracing; inbound access logs do not normally contain those outbound requests. Disable address/request-body logging.
+- Automatic invocation logs/traces are disabled. Explicit logs contain only route category, status and duration. Review other account-level logging and retention independently.
+- Rotate exposed keys and review Git history if an actual disclosure occurs. The template contains placeholders only.
 
-## 3) Input and Output Safety
-- Treat all user-provided location strings as untrusted input.
-- Never execute or eval user input.
-- Render provider/user values as escaped text. Avoid `dangerouslySetInnerHTML` and untrusted map tooltip HTML. Allow only validated HTTPS source links and validated phone/email links.
-- Verify CSP, clickjacking protection, MIME-sniffing protection, and HTTPS at the actual public origin. Add HSTS only after HTTPS is confirmed.
-- Make the service identity and data providers clear; do not imply official government affiliation. Protect DNS/registrar accounts and use an unambiguous domain to reduce spoofing/phishing risk.
-- Keep errors actionable but sanitized (no raw exception dumps containing internals).
+## Requests and Rendering
 
-## 4) Access Control and Auth Scope
-- Current repo has no user auth subsystem.
-- Login/logout/password-reset controls are N/A until auth is introduced.
-- If auth is added later, require secure logout invalidation, expiring reset tokens, CSRF controls, and brute-force rate limits.
+- Validate location length, coordinate ranges, record shapes and authoritative identifiers. Do not fuzzy-match federal officials or invent missing districts/records.
+- Render user/provider text through React escaping; no untrusted HTML/map tooltip injection. Only HTTPS source links and validated phone/email links.
+- Enforce JSON-only API POST, same-origin browser use, 4096-byte actual body limits, fixed provider hosts and timeouts. Reject credential-bearing redirects.
+- Bound provider responses (4 MiB), cache serialized payload (8 MiB), entries (256), and TTL. Do not cache upstream errors. These byte budgets are not a precise measurement of total JavaScript heap overhead.
+- Confirm deployed HTTPS, HSTS, CSP, no-sniff and framing protection. API responses must remain no-store; HTML no-transform prevents injected analytics without broadening CSP.
+- No user accounts, saved records, passwords or reset tokens exist. Login/logout/reset tests are N/A. Add genuine session invalidation, expiring one-use reset tokens and authorization tests if accounts are introduced.
+- The API is intentionally public/read-only; browser origin checks are not authentication or a complete bot-abuse defense.
 
-## 5) State and Abuse Controls
-- Prevent duplicate submissions while a request is in-flight.
-- Ensure refresh/re-entry does not crash state handling.
-- Production API: shared 40-request/minute cap, 4096-byte streamed request limit, browser in-flight guard, and entry-bounded memory caches. Durable Object rate counters survive eviction. Legacy Python limits remain process-local.
-- Add rate limiting upstream (proxy/CDN) when the hosting platform allows it.
-- Never cache upstream error responses.
+## State and Capacity
 
-## 6) Mobile and UX Resilience
-- Validate key actions on narrow viewports before release.
-- Ensure primary action controls remain visible and non-overlapping.
+- Test duplicate-submit lock, refresh mid-request, stale-detail cancellation, slow/failed providers, partial failures and explicit retry.
+- Test actual data-heavy forms/profiles/bills at desktop, tablet and 320/390 mobile widths; maintain accessible labels, alt text and visible loading states.
+- Shared Durable Object cap: 40 accepted API requests/minute. Geocoder pacing: at least 1.05 seconds and no concurrent upstream geocodes. Timestamps survive object eviction; addresses are not persisted to its database.
+- Respect Nominatim and tile policies. Public Nominatim is low-volume, user-initiated only. Review a contracted provider and quotas before growth.
+- Configure account-level edge abuse rules and error/429 alerts where appropriate. Test real-provider workloads on the selected plan after setting keys; fixture success is not proof of capacity or credentials.
 
-## 7) Dependency and Supply Chain
-- Pin and regularly update dependencies.
-- Run tests on every PR.
-- Add dependency vulnerability scanning in CI (for example, `pip-audit`).
+## Repository and Release
 
-## 8) Logging, Monitoring, and Incident Readiness
-- Log request failures and status codes without sensitive payloads.
-- Alert on sustained 4xx/5xx/429 spikes.
-- Keep a rollback procedure (branch/tag) for rapid restore. Preserve Durable Object bindings and migrations when rolling back code; see DEPLOYMENT.md.
-
-## 9) Verification Gates Before Release
-- Run the full automated test suite.
-- Verify the actual live deployment, not only the static/demo adapter. Confirm empty results, provider outages, long mobile content, and stale-request cancellation.
-- Confirm OpenStates key appears only in headers.
-- Confirm Congress key behavior remains intentionally query-based unless endpoint verification proves header parity.
-- Recheck docs and deployment commands against actual entrypoint file names.
-
-## Cloudflare Release Controls
-- Store provider keys as Worker Secrets, never build variables or plaintext dashboard variables.
-- Verify the public build-info.json against the local source-tree hash, not just the Git commit when the worktree is dirty.
-- Automatic invocation logs and traces are disabled; sanitized API route/status/duration logs remain enabled. Review account-level logging and log retention separately.
-- Configure operator alerts and edge abuse controls for sustained error/429 spikes; these account-level actions are not automated by this repository.
-- Protect Cloudflare, GitHub, registrar, and recovery accounts with MFA and least privilege. Restrict production deployment permissions.
-- Robots exclusions and noindex are not authentication; keep all credentials and private files out of public assets.
+- Keep My Rep naming consistent in UI, titles, descriptions, OG image/site name, WebSite schema, README and current release notes. Keep valid repository identifiers unchanged.
+- Build only frontend/dist/client as assets. Do not publish source, private configuration, test fixtures or reports as website assets.
+- Run npm run verify and both npm audits. Review dependency changes and lockfiles; known-vulnerability scans do not certify code security.
+- Verify live metadata/assets/API error handling and compare build-info.json against the exact source commit/tree hash. Identify evidence-only commits explicitly.
+- Run real-provider smoke checks separately with operator-managed secrets. Never count mocked success as real-provider success.
+- Preserve a restore branch before destructive cleanup; review dependencies before removal. Retain compatible Durable Object bindings/migrations for rollback, not namespace deletion.
+- Protect Cloudflare, GitHub and registrar accounts with MFA, restricted deployment permissions, recovery controls and appropriate incident procedures. These operator settings require separate verification.
+- Clearly identify the site as independent, not an official government service. Review suspicious links/source changes; HTTPS alone does not certify an external site's identity.

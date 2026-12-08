@@ -3,10 +3,14 @@
   "name": "my-rep",
   "main": "cloudflare/index.ts",
   "compatibility_date": "2026-12-07",
-  "account_id": "f72f403eea20387b0eda5a402af2d5cf",
   "workers_dev": true,
   "preview_urls": false,
-  "routes": [{ "pattern": "my-rep.app", "custom_domain": true }],
+  "routes": [
+    {
+      "pattern": "my-rep.app",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "./frontend/dist/client",
     "binding": "ASSETS",
@@ -19,8 +23,30 @@
     "GEOCODER_URL": "https://nominatim.openstreetmap.org/search"
   },
   "durable_objects": {
-    "bindings": [{ "name": "CIVIC", "class_name": "CivicCoordinator" }]
+    "bindings": [
+      {
+        "name": "CIVIC",
+        "class_name": "CivicCoordinator"
+      }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CivicCoordinator"] }],
-  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false, "head_sampling_rate": 1 }, "traces": { "enabled": false } }
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "CivicCoordinator"
+      ]
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": false
+    }
+  }
 }

@@ -1,4 +1,4 @@
-export interface Keys { OPEN_API_KEY?: string; CONGRESS_API_KEY?: string; GEOCODER_URL?: string }
+export interface Keys { OPEN_API_KEY?: string; CONGRESS_API_KEY?: string; GEOCODER_URL?: string; SITE_URL?: string }
 type RecordData = Record<string, any>;
 export class ServiceError extends Error {
   constructor(message: string, public status = 502, public retryAfter?: number) { super(message); }
@@ -51,15 +51,25 @@ export function validGeometry(value: unknown): boolean {
   return polygons.length > 0 && polygons.every((poly: unknown) => Array.isArray(poly) && poly.length > 0 && poly.every((ring: unknown) => Array.isArray(ring) && ring.length >= 4 && ring.every((point: unknown) => Array.isArray(point) && point.length >= 2 && typeof point[0] === 'number' && typeof point[1] === 'number' && Number.isFinite(point[0]) && Number.isFinite(point[1]) && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90)));
 }
 export class CivicService {
-  private cache = new Map<string, { expires: number; value: any }>();
+  private cache = new Map<string, { expires: number; value: any; bytes: number }>();
+  private cacheBytes = 0;
+  private removeCached(id: string) {
+    const entry = this.cache.get(id);
+    if (entry) { this.cacheBytes -= entry.bytes; this.cache.delete(id); }
+  }
   constructor(private keys: Keys, private reserveGeocode: () => Promise<() => void>, private fetcher: typeof fetch = fetch) {}
   async cached<T>(key: unknown[], ttl: number, loader: () => Promise<T>): Promise<T> {
     const id = JSON.stringify(key), entry = this.cache.get(id), now = Date.now();
-    for (const [k, v] of this.cache) if (v.expires <= now) this.cache.delete(k);
+    for (const [k, v] of this.cache) if (v.expires <= now) this.removeCached(k);
     if (entry && entry.expires > now) { this.cache.delete(id); this.cache.set(id, entry); return entry.value; }
     const value = await loader();
-    this.cache.set(id, { expires: Date.now() + ttl * 1000, value });
-    while (this.cache.size > 256) this.cache.delete(this.cache.keys().next().value!);
+    const bytes = new TextEncoder().encode(id + JSON.stringify(value)).byteLength;
+    this.removeCached(id);
+    if (bytes <= 8 * 1024 * 1024) {
+      this.cache.set(id, { expires: Date.now() + ttl * 1000, value, bytes });
+      this.cacheBytes += bytes;
+      while (this.cache.size > 256 || this.cacheBytes > 8 * 1024 * 1024) this.removeCached(this.cache.keys().next().value!);
+    }
     return value;
   }
   async get(service: string, base: string, params: Record<string, string | number | string[]> = {}, headers: Record<string, string> = {}) {
@@ -67,10 +77,23 @@ export class CivicService {
     for (const [key, value] of Object.entries(params)) for (const item of Array.isArray(value) ? value : [value]) url.searchParams.append(key, String(item));
     try {
       const response = await this.fetcher(url.href, { headers, redirect: 'manual', signal: AbortSignal.timeout(20000) });
+      if (response.status !== 200) await response.body?.cancel();
       if (response.status === 429) throw new ServiceError(`${service} is rate limited. Please try again shortly.`, 429, 60);
       if ([401, 403].includes(response.status)) throw new ServiceError(`${service} access is unavailable. The site operator must check its API configuration.`, 503);
       if (response.status !== 200) throw new ServiceError(`${service} could not complete the request. Please try again.`);
-      return await response.json();
+      const limit = 4 * 1024 * 1024;
+      const tooLarge = () => new ServiceError(`${service} returned too much data. Try a more precise location or contact the site operator.`);
+      if (Number(response.headers.get('Content-Length')) > limit) { await response.body?.cancel(); throw tooLarge(); }
+      const reader = response.body?.getReader();
+      if (!reader) throw new ServiceError(`${service} returned an empty response.`);
+      let size = 0, raw = ''; const decoder = new TextDecoder();
+      while (true) {
+        const part = await reader.read(); if (part.done) break;
+        size += part.value.byteLength;
+        if (size > limit) { await reader.cancel(); throw tooLarge(); }
+        raw += decoder.decode(part.value, { stream: true });
+      }
+      return JSON.parse(raw + decoder.decode());
     } catch (error) {
       if (error instanceof ServiceError) throw error;
       // Never report URL-bearing fetch errors: Congress query strings contain a key.
@@ -84,7 +107,7 @@ export class CivicService {
       try {
         const endpoint = safeUrl(this.keys.GEOCODER_URL || 'https://nominatim.openstreetmap.org/search');
         if (!endpoint) throw new ServiceError('Location search is not configured correctly.', 503);
-        const data = await this.get('Location search', endpoint, { q: query, format: 'json', limit: 1, countrycodes: 'us', addressdetails: 1 }, { 'User-Agent': 'MyRep/1.0 (+https://my-rep.app/about)' });
+        const data = await this.get('Location search', endpoint, { q: query, format: 'json', limit: 1, countrycodes: 'us', addressdetails: 1 }, { 'User-Agent': `MyRep/1.0 (+${this.keys.SITE_URL || 'https://my-rep.app'}/about)` });
         if (!Array.isArray(data)) throw new ServiceError('Location search returned an invalid response.');
         if (!data.length) throw new ServiceError('No U.S. location found. Try a street address with city and state.', 404);
         if (!object(data[0])) throw new ServiceError('Location search returned an invalid response.');

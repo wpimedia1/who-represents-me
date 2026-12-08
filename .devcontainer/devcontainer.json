@@ -1,33 +1,28 @@
 {
-  "name": "Python 3",
-  // Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
-  "image": "mcr.microsoft.com/devcontainers/python:1-3.11-bookworm",
+  "name": "My Rep - Cloudflare Workers",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
   "customizations": {
     "codespaces": {
       "openFiles": [
         "README.md",
-        "streamlit_app.py"
+        "wrangler.jsonc"
       ]
     },
     "vscode": {
-      "settings": {},
       "extensions": [
-        "ms-python.python",
-        "ms-python.vscode-pylance"
+        "dbaeumer.vscode-eslint"
       ]
     }
   },
-  "updateContentCommand": "[ -f packages.txt ] && sudo apt update && sudo apt upgrade -y && sudo xargs apt install -y <packages.txt; pip3 install --user -r requirements-dev.txt; echo 'Packages installed and Requirements met'",
-  "postAttachCommand": {
-    "server": "python -m streamlit run streamlit_app.py"
-  },
+  "postCreateCommand": "npm ci && npm run build && npx playwright install --with-deps chromium",
+  "postAttachCommand": "npm run dev",
+  "forwardPorts": [
+    8787
+  ],
   "portsAttributes": {
-    "8501": {
-      "label": "Application",
+    "8787": {
+      "label": "My Rep",
       "onAutoForward": "openPreview"
     }
-  },
-  "forwardPorts": [
-    8501
-  ]
+  }
 }

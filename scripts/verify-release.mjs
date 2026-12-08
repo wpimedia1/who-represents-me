@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { pages } from '../frontend/src/pages.mjs';
 const base = process.argv[2];
+const site = JSON.parse(await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8')).vars.SITE_URL;
 const file = p => new URL(`../frontend/dist/client/${p}`, import.meta.url);
 const results = [];
 async function resource(path) {
@@ -18,10 +19,10 @@ for (const page of pages.filter(p => p.path !== '/404')) {
   assert(!/Who Represents Me/i.test(r.body), 'Obsolete public branding');
   assert(r.body.includes('property="og:site_name" content="My Rep"'));
   assert(r.body.includes(`property="og:title" content="${title}"`));
-  assert(r.body.includes(`href="https://my-rep.app${page.path}"`));
+  assert(r.body.includes(`href="${site}${page.path}"`));
   assert(r.body.includes(`data-prerendered="${page.path}"`)); assert(!r.body.includes('/src/main.jsx'));
   for (const tag of r.body.matchAll(/<img\b[^>]*>/g)) assert(/\balt=/.test(tag[0]), 'image missing alt');
-  const schema = r.body.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)?.[1]; assert(schema); assert.equal(JSON.parse(schema).url, `https://my-rep.app${page.path}`);
+  const schema = r.body.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)?.[1]; assert(schema); assert.equal(JSON.parse(schema).url, `${site}${page.path}`);
   const structured = JSON.parse(schema);
   assert.equal(page.path === '/' ? structured.name : structured.isPartOf.name, 'My Rep');
   assert(r.body.includes('property="og:image"')); assert(r.body.includes('/favicon.svg'));
@@ -36,7 +37,7 @@ for (const page of pages.filter(p => p.path !== '/404')) {
   results.push({ path: page.path, status: r.status, title, prerendered: true, schema: true });
 }
 const robots = (await resource('/robots.txt')).body, sitemap = (await resource('/sitemap.xml')).body;
-assert(robots.includes('User-agent: OAI-SearchBot')); assert(robots.includes('User-agent: GPTBot')); assert(robots.includes('Disallow: /api/')); assert(robots.includes('https://my-rep.app/sitemap.xml'));
+assert(robots.includes('User-agent: OAI-SearchBot')); assert(robots.includes('User-agent: GPTBot')); assert(robots.includes('Disallow: /api/')); assert(robots.includes(`${site}/sitemap.xml`));
 assert.equal((sitemap.match(/<loc>/g) || []).length, 5); assert(!sitemap.includes('/demo')); assert(!sitemap.includes('/api/'));
 assert((await resource('/llms.txt')).body.includes('Not a government'));
 if (base) {

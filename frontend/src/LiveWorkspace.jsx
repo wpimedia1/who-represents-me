@@ -12,7 +12,7 @@ import {
   ExternalLink,
   UserRound,
 } from "lucide-react";
-const DistrictMap = lazy(() => import('./Workspace.jsx').then(module => ({ default: module.DistrictMap })));
+const DistrictMap = lazy(() => import('./DistrictMap.jsx'));
 
 async function api(path, body, signal) {
   const response = await fetch(path, {
@@ -338,7 +338,7 @@ export default function LiveWorkspace() {
                       onClick={() => setSelected(p.id)}
                     >
                       {chamber(p)}
-                      <span>{p.district || "Statewide"}</span>
+                      <span>{p.chamber === "federal-senate" ? "Statewide" : p.district || "District unavailable"}</span>
                     </button>
                   ))}
                 </div>

@@ -1,52 +1,58 @@
 # My Rep
 
-A map-first civic lookup workspace: representatives, sourced district boundaries, office contacts, and recent sponsored bills. Independent project, not a government service.
+[My Rep](https://my-rep.app) is an independent, open-source U.S. representative lookup: district maps, office contacts, and recent sponsored bills. It is not a government website.
 
-## Production
+**One application, one runtime:** React/Vite frontend and a native Cloudflare Workers API. No Docker, Flask, Streamlit, or alternate static-host backend is required or supported. The existing GitHub repository name `who-represents-me` is an identifier, not the product name.
 
-Target: https://my-rep.app, Cloudflare Worker `my-rep`. React is prerendered and hydrated; the native TypeScript API runs on Workers. A shared Durable Object coordinates provider limits. Never upload raw `frontend/` as a static site.
+## Run Your Own Copy
 
-Node.js 22, from the repository root:
+Use Node.js 22 and Git. Clone or fork this repository, then from its root:
 
 ```sh
 npm ci
 npm run build
-npm run check
-npm test
-npm run verify:release
 npm run dev
 ```
 
-Local preview: http://127.0.0.1:8787. Local secrets can use ignored `.dev.vars`; production secrets belong in Cloudflare. `OPEN_API_KEY` enables OpenStates lookup; `CONGRESS_API_KEY` enables federal bills. Never use `VITE_*` for credentials. See [deployment](DEPLOYMENT.md), [release evidence](RELEASE_VERIFICATION.md), and [security checklist](SECURITY_CHECKLIST.md).
+Open http://127.0.0.1:8787. Copy `.dev.vars.example` to `.dev.vars` and put **your own** OpenStates and Congress.gov keys there for local lookup. That private file is ignored by Git. No keys are needed to build, run automated fixture tests, or inspect the labeled `/demo`.
 
-## Data and Behavior
+For your own deployment, follow [DEPLOYMENT.md](DEPLOYMENT.md): use your own Cloudflare account, Worker name, domain, and secrets. Do not deploy a fork using the project's domain configuration unchanged. The public deployment owner manages its secrets separately; no maintainer keys are distributed.
 
-- Nominatim provides U.S. geocoding. City and ZIP results are approximate.
-- OpenStates supplies officials and state bills. Federal coverage depends on upstream records; Congress bills require an authoritative Bioguide identifier. No fuzzy matching.
-- Census geometry is versioned: 119th Congressional Districts, 2024 state legislative districts, and 2026 state boundaries for U.S. senators. These are not guaranteed current election boundaries.
-- Missing data and provider failures are explicit. No fabricated boundaries or substitute officials.
-- Search uses POST, not browser URLs. Refresh clears the search; no address is saved to browser storage. Temporary memory caches have expiry and entry limits.
-- `/demo` is a labeled fictional sample, not indexable. `/?demo=1` redirects there.
-- OpenStates uses `X-Api-Key`; Congress retains its provider-compatible `api_key` query parameter. Outbound logs must redact query credentials.
+## Verify
+
+```sh
+npx playwright install chromium
+npm run verify
+npm audit
+npm --prefix frontend audit
+```
+
+`verify` builds, typechecks, runs Worker/service tests and desktop/mobile browser tests, verifies metadata, and dry-runs deployment. Test HTTP responses are isolated fixtures, never production substitutes. After configuring your own keys, `npm run test:providers -- https://your-domain.example` checks real providers separately. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Behavior and Sources
+
+- User-submitted locations are geocoded with Nominatim; city/ZIP centers are explicitly approximate.
+- OpenStates provides representatives and state bills. Federal coverage depends on its returned records. Congress.gov bills require an authoritative Bioguide ID; names are never guessed.
+- Census outlines are matched to the representative's district. Sources are dated: 119th Congress, 2024 state legislative districts, and 2026 state boundaries for U.S. senators. Confirm current election boundaries with election authorities.
+- Missing district data is labeled unavailable, not assumed statewide. Missing records and outages are explicit; fictional demo data is never returned by live APIs.
+- Searches use POST, not browser URLs. Refresh clears the search. No account, advertising, analytics, or browser location storage is added.
+- `/demo` is a labeled, noindex example using fictional people/bills and sourced sample geometry. It is not an unfinished API or fallback for failed lookup.
 
 ## Repository
 
 ```text
-cloudflare/                # production Worker, service, workerd tests
-wrangler.jsonc             # production bindings, assets, domain, logging
-frontend/                  # React UI, assets, prerender, browser checks
-scripts/verify-release.mjs # local/live release verification
-scripts/generate-brand-assets.mjs
-DEPLOYMENT.md
-SECURITY_CHECKLIST.md
-CLOUDFLARE_SETUP.md
-RELEASE_VERIFICATION.md
-server.py                  # retained local Python API alternative
-streamlit_app.py           # retained local Streamlit alternative
-tests/                     # Python API and legacy tests
-Dockerfile                 # alternative Python container, not Workers
-compose.yaml
-.github/workflows/ci.yml
+cloudflare/             Worker routing, providers, limits, and runtime tests
+frontend/src/           UI, standalone district map, page metadata, labeled demo
+frontend/public/        Referenced icons, social image, example/demo assets
+frontend/scripts/       Prerender and sample-geometry maintenance
+scripts/                Release, real-provider, and brand-asset tools
+tests/browser/          Automated successful/failed UI flows at four widths
+wrangler.jsonc          Worker, assets, domain, and environment configuration
+playwright.config.mjs   Browser tests and isolated local Worker startup
+.devcontainer/          Node/Workers Codespaces setup
+.github/workflows/      Build, test, and audit CI
 ```
 
-The Sites adapter in `frontend/worker/` is static/demo-only. Python alternatives remain available with their requirements files; they do not power Cloudflare. CI checks Workers, frontend adapter, Python tests, and dependencies. MIT license.
+[Security checklist](SECURITY_CHECKLIST.md) | [Deployment](DEPLOYMENT.md) | [Contributing](CONTRIBUTING.md) | [Change history](CHANGELOG.md) | [Release evidence](RELEASE_VERIFICATION.md)
+
+MIT license. Earlier implementations remain in Git history, not as competing runnable applications in this checkout.

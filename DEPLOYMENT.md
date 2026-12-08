@@ -1,56 +1,46 @@
-# Cloudflare Production Deployment
+# Deploy My Rep on Cloudflare
 
-## Target and Build
+## Architecture
 
-Native Worker `my-rep`, account `f72f403eea20387b0eda5a402af2d5cf`, custom domain https://my-rep.app. Alternate origin https://my-rep.wpimedia.workers.dev receives noindex. `wrangler.jsonc` is the configuration source. Assets are built into `frontend/dist/client`. Raw `frontend/index.html` references development source and must never be deployed directly.
+The only supported deployment is a native Cloudflare Worker with built assets in `frontend/dist/client`. It serves the UI and `/api` on the same origin. Never upload raw `frontend/` source. No Docker, Python server, or static Sites adapter is involved.
 
-Node.js 22, commands from repository root:
+The maintained instance is Worker `my-rep` at https://my-rep.app, with https://my-rep.wpimedia.workers.dev as a noindex alternate origin. Owner-managed provider secrets are intentionally separate from source/build/deployment work.
 
-```sh
-npm ci
-npm run build
-npm run check
-npm test
-npm run verify:release
-npm run dry-run
-npx wrangler deploy
-node scripts/verify-release.mjs https://my-rep.wpimedia.workers.dev
-node scripts/verify-release.mjs https://my-rep.app
-```
+## Deploy Your Fork
 
-Build generates binding types and prerendered HTML; run it before checking/testing. For connected Workers Builds use root `/`, production branch `main`, build command `npm ci && npm run build && npm run check && npm test && npm run verify:release`, deploy command `npx wrangler deploy`. Never set the upload directory to `frontend/`. Dashboard build integration is an operator setting, not automatically configured by these files.
+1. Use Node.js 22, clone your fork, and run `npm ci`.
+2. Edit `wrangler.jsonc`: set your Worker `name`, `vars.SITE_URL` to your real HTTPS origin, and `routes` to your own custom domain. If using only your workers.dev origin, remove `routes` and use that HTTPS origin as SITE_URL. No account ID is embedded in the configuration.
+3. Authenticate to **your own account** with `npx wrangler login`; verify it with `npx wrangler whoami`. For CI use a least-privilege token in the hosting provider's secret settings, never committed source.
+4. If changing the domain shown on the social card, run `node scripts/generate-brand-assets.mjs` and review the generated asset.
+5. Install browser binaries with `npx playwright install chromium`, then run `npm run verify` and both npm audits.
+6. Deploy with `npm run deploy`. This runs the verification gates before `wrangler deploy --keep-vars`. It preserves existing dashboard variables and secrets. The source configuration owns the declared domain and public variables; review configuration before every deploy.
+7. Set `OPEN_API_KEY` and `CONGRESS_API_KEY` as **Worker Secrets** in your own Cloudflare dashboard. OpenStates is required for lookup; Congress enables federal bills. No API keys belong in frontend variables, logs, URLs rendered to users, or the repository.
+8. Run `node scripts/verify-release.mjs https://your-origin` and `npm run test:providers -- https://your-origin`. Real-provider checks are separate from fixture tests and can fail because of coverage, quota, or configuration. The health endpoint confirms configuration presence, not key validity.
 
-## Secrets
+For local lookup, copy `.dev.vars.example` to `.dev.vars`, enter your own keys, and use `npm run dev` on port 8787. Do not commit that file. Local fixtures need no provider keys. The API does not silently substitute sample records when configuration is absent.
 
-The owner sets these in Worker Settings > Variables and Secrets as **Secrets**, not plaintext variables:
+## Connected Builds
 
-- `OPEN_API_KEY`: OpenStates, sent in `X-Api-Key`.
-- `CONGRESS_API_KEY`: Congress.gov, intentionally sent as `api_key` query authentication for compatibility.
+Use repository root `/`, branch `main`, build command `npm ci && npm run build && npm run check && npm test && npm run verify:release`, and deploy command `npx wrangler deploy --keep-vars`. GitHub CI additionally runs Playwright and dependency audits. Require CI before promoting changes; Cloudflare build integration settings are configured in the dashboard, not created by the source file. Do not restore the old raw-frontend upload setup.
 
-No provider keys are uploaded by the agent. Secrets are not frontend build variables. Local Workers can use ignored `.dev.vars`; Python's `.streamlit/secrets.toml` is not loaded by Workers. `/api/health` indicates configuration presence, not validity. Test a real lookup after setting keys. Never log request bodies, credentialed outbound URLs, or raw upstream exceptions.
+## Privacy and Capacity
 
-## Runtime and Limits
+One named Durable Object coordinates production API limits: 40 accepted API requests/minute and geocoder calls at least 1.05 seconds apart without overlap. Only timestamps are persisted. Successful data is cached in memory with TTL, a 256-entry cap, and an 8 MiB serialized-data budget. Upstream JSON is limited to 4 MiB. Errors are not cached. Expired cache entries are removed on subsequent access or object eviction; this is not a promise of immediate physical memory erasure.
 
-One named `CivicCoordinator` Durable Object coordinates the API. It persists only rate-limit timestamps, not searched addresses or provider responses. Shared cap: 40 API requests/minute. Geocoder calls are at least 1.05 seconds apart with no overlap. Busy requests return 429 and Retry-After. Memory caches are entry-bounded with logical expiry, purged on subsequent access, and lost on eviction. Failed upstream responses are not cached.
+The public Nominatim service is for low-volume, user-initiated requests only. No address autocomplete or bulk lookup. Follow its [usage policy](https://operations.osmfoundation.org/policies/nominatim/) and OpenStreetMap tile policy. Before higher traffic, configure a suitable provider through GEOCODER_URL, verify response compatibility, and review quotas/edge controls. The Free plan uses platform CPU limits; no paid upgrade is implied or performed.
 
-Public Nominatim is low-volume only: no autocomplete or bulk geocoding. Follow the [usage policy](https://operations.osmfoundation.org/policies/nominatim/); change operator-controlled `GEOCODER_URL` and verify response compatibility before scaling. Respect tile/provider quotas. Shared limits do not replace edge abuse protection.
+OpenStates uses `X-Api-Key`. Congress intentionally uses its provider-compatible `api_key` query parameter; outbound logging must redact it. JSON-only POST bodies are capped at 4096 bytes. API responses are no-store. Explicit application logs contain route category, status, and duration, not addresses or outbound URLs. Automatic invocation logs and traces are disabled for privacy. Review account-level log products and retention separately.
 
-API bodies are limited to 4096 bytes, JSON-only, same-origin for browser calls, and non-cacheable. Inputs/provider records are validated; source links require HTTPS. Automatic invocation logs and traces are disabled. Explicit API logs contain route category, status, and duration only. Review account-level logging separately. The Worker applies HTTPS redirect, HSTS, CSP, framing and MIME protections.
+HTML uses strict CSP plus `public, no-cache, no-transform` to prevent analytics injection without weakening CSP. This also disables supported edge HTML transformations; review future injection-dependent features. [Cloudflare documentation](https://developers.cloudflare.com/web-analytics/get-started/).
 
-## Pages and Search
+## Search and Evidence
 
-Five indexable pages: `/`, `/about`, `/how-it-works`, `/data-sources`, `/privacy`. Meaningful prerendered HTML, unique titles/descriptions, canonical URLs, social metadata, structured data. `/demo` and unknown routes are noindex; unknown routes return a real custom 404. Above-fold search CTA, image alt attributes, and lookup/map/detail loading states. Branded PNG social image, SVG/PNG favicons, apple touch icon, robots.txt, sitemap.xml, and llms.txt. Search crawlers allowed; named training crawlers restricted. Robots instructions are voluntary, not access control. No scaled location pages or ranking guarantees.
+Five indexable pages: `/`, `/about`, `/how-it-works`, `/data-sources`, `/privacy`. All use My Rep titles, canonical URLs, descriptions, OG metadata, and structured data. `/demo` and errors are noindex; unknown routes return actual 404. Search crawlers are permitted, named training crawlers restricted. Robots rules are voluntary, not access control. No scaled location pages or ranking guarantees.
 
-## Evidence and Restore
+`build-info.json` identifies source commit, source-tree hash, build time, dirty state, and site. `RELEASE_VERIFICATION.md` records the deployed version and exact verification scope. Evidence-only report changes are excluded from the source-tree hash, so a later documentation commit can be distinguished from a code change.
 
-`build-info.json` records source commit, dirty state, source-tree SHA-256, build time, and routes. Verification emits ignored JSON under `output/`. Compare public and local build manifests. [RELEASE_VERIFICATION.md](RELEASE_VERIFICATION.md) records observed results and limitations.
+## Restore and Agent Tools
 
-Restore branch `restore/pre-cloudflare-2026-12-07` preserves `16ece84f4d4d03bce205213a808463e5f84ae527`. The original static deployment was broken; restoring it is not a working application rollback. Durable Object migrations/data are not rolled back with code. Retain `CIVIC` and its class; use compatible versions for future rollbacks. Do not delete the namespace as a recovery shortcut.
+Restore branch `restore/pre-production-cleanup-2026-12-07` preserves the pre-cleanup implementation; older code remains in Git history. Restoring a broken historical deployment is not a working rollback. Durable Object migrations/data do not roll back with code; preserve compatible bindings/classes and never delete the namespace as a rollback shortcut.
 
-## Local Alternatives
-
-Python/Flask: install `requirements-api.txt`, build frontend, run `python server.py` on localhost:8080. Vite's dev proxy targets that server. Streamlit is a legacy local option. Docker/Compose builds the Python alternative, not Workers. Container execution requires a working Docker daemon and is not certified by Workers tests.
-
-The current account is on the Free plan. No custom CPU limit is set; platform defaults apply. Provider-backed smoke tests must confirm real workloads fit those limits before claiming full operational readiness. No paid upgrade is performed by this configuration.
-
-HTML responses use public, no-cache, no-transform to prevent Cloudflare analytics injection without relaxing CSP. API responses remain no-store. This follows https://developers.cloudflare.com/web-analytics/get-started/ and also prevents supported edge HTML transformations; review any future feature that requires script injection.
+Optional Cloudflare agent setup follows [the official instructions](https://developers.cloudflare.com/agent-setup/prompt.md). Agent skills/MCP are user-level tools, not app dependencies or prerequisites for contributors. Never publish OAuth credentials.

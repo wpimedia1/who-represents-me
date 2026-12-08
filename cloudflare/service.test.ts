@@ -14,6 +14,29 @@ describe('validation', () => {
   it('normalizes missing and malformed optional fields', () => expect(normalizePerson({ ...basePerson, current_role: 'bad', jurisdiction: null, links: [null], offices: [null] }).offices).toEqual([]));
 });
 describe('provider contracts', () => {
+  it('identifies fork geocoding traffic with the configured origin', async () => {
+    const fetcher = vi.fn(async () => Response.json([{ lat: '42', lon: '-83' }]));
+    const value = new CivicService({ SITE_URL: 'https://fork.example' }, async () => () => {}, fetcher as typeof fetch);
+    await value.geocode('Test city');
+    expect(new Headers((fetcher.mock.calls[0] as any)[1].headers).get('User-Agent')).toBe('MyRep/1.0 (+https://fork.example/about)');
+  });
+  it('bounds provider bodies even without Content-Length', async () => {
+    const value = new CivicService({}, async () => () => {}, (async () => new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array(4 * 1024 * 1024 + 1)); c.close(); } }))) as typeof fetch);
+    await expect(value.get('Provider', 'https://example.com')).rejects.toThrow('too much data');
+  });
+  it('rejects declared oversized provider bodies before parsing', async () => {
+    const value = new CivicService({}, async () => () => {}, (async () => new Response('{}', { headers: { 'Content-Length': '9999999' } })) as typeof fetch);
+    await expect(value.get('Provider', 'https://example.com')).rejects.toThrow('too much data');
+  });
+  it('evicts by serialized byte budget, not only entry count', async () => {
+    const { value } = service({}); const load = vi.fn(async () => 'x'.repeat(3 * 1024 * 1024));
+    await value.cached(['one'], 60, load); await value.cached(['two'], 60, load); await value.cached(['three'], 60, load);
+    await value.cached(['one'], 60, load); expect(load).toHaveBeenCalledTimes(4);
+  });
+  it('expires successful cache entries', async () => {
+    const { value } = service({}); const load = vi.fn(async () => 'record');
+    await value.cached(['one'], 0, load); await value.cached(['one'], 60, load); expect(load).toHaveBeenCalledTimes(2);
+  });
   it('uses OpenStates header auth and identifiers', async () => {
     const { value, fetcher } = service({ results: [basePerson] }); await value.people(42, -83);
     const [url, options] = fetcher.mock.calls[0] as any;
