@@ -55,6 +55,23 @@ export class CivicCoordinator extends DurableObject<Env> {
 }
 
 const pages = new Set(['/', '/about', '/how-it-works', '/data-sources', '/privacy', '/demo']);
+export function canonicalRedirect(request: Request, env: Env): Response | null {
+  const url = new URL(request.url), site = new URL(env.SITE_URL);
+  // Wrangler can forward the configured custom hostname through its local proxy.
+  const local = env.LOCAL_DEV === 'true';
+  if (!local && ![site.hostname, `www.${site.hostname}`].includes(url.hostname)) throw new ServiceError('This hostname is not supported.', 421);
+  const target = new URL(local ? url.origin : site.origin);
+  // Assign the path explicitly: a //path must never become a redirect authority.
+  target.pathname = url.pathname; target.search = url.search;
+  const legacyDemo = url.pathname === '/' && url.searchParams.get('demo') === '1';
+  if (legacyDemo) { target.pathname = '/demo'; target.searchParams.delete('demo'); }
+  else if (url.pathname === '/index.html') target.pathname = '/';
+  else if (url.pathname.endsWith('.html') && pages.has(url.pathname.slice(0, -5))) target.pathname = url.pathname.slice(0, -5);
+  else if (url.pathname.endsWith('/') && pages.has(url.pathname.slice(0, -1))) target.pathname = url.pathname.slice(0, -1);
+  if (target.href === url.href) return null;
+  if (!['GET', 'HEAD'].includes(request.method)) throw new ServiceError('Send API requests directly to the canonical HTTPS address.', 400);
+  return Response.redirect(target.href, legacyDemo ? 301 : 308);
+}
 export function secure(response: Response, request: Request, env: Env): Response {
   const headers = new Headers(response.headers), url = new URL(request.url);
   headers.set('X-Content-Type-Options', 'nosniff');
@@ -75,7 +92,8 @@ export default {
     let response: Response;
     try {
       const url = new URL(request.url);
-      if (url.protocol === 'http:' && env.LOCAL_DEV !== 'true' && !['localhost', '127.0.0.1'].includes(url.hostname)) { url.protocol = 'https:'; response = Response.redirect(url.href, 308); }
+      const redirect = canonicalRedirect(request, env);
+      if (redirect) response = redirect;
       else if (url.pathname.startsWith('/api/')) {
         if (url.pathname === '/api/health' && ['GET', 'HEAD'].includes(request.method)) response = Response.json({ status: 'ok', lookup_configured: Boolean(env.OPEN_API_KEY), runtime: 'cloudflare-workers' });
         else if (!['/api/lookup', '/api/details'].includes(url.pathname)) throw new ServiceError('API route not found.', 404);
@@ -87,10 +105,6 @@ export default {
           response = await env.CIVIC.getByName('production-coordinator').fetch(new Request(`https://internal${url.pathname}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }));
         }
       } else if (!['GET', 'HEAD'].includes(request.method)) throw new ServiceError('Method not allowed.', 405);
-      else if (url.pathname === '/' && url.searchParams.get('demo') === '1') response = Response.redirect(`${url.origin}/demo`, 301);
-      else if (url.pathname === '/index.html') response = Response.redirect(`${url.origin}/`, 308);
-      else if (url.pathname.endsWith('.html') && pages.has(url.pathname.slice(0, -5))) response = Response.redirect(`${url.origin}${url.pathname.slice(0, -5)}`, 308);
-      else if (url.pathname.endsWith('/') && pages.has(url.pathname.slice(0, -1))) response = Response.redirect(`${url.origin}${url.pathname.slice(0, -1)}`, 308);
       else {
         const asset = new URL(url); asset.search = '';
         if (pages.has(url.pathname)) asset.pathname = url.pathname === '/' ? '/index.html' : `${url.pathname}.html`;

@@ -2,6 +2,8 @@
 
 ## 2026-12-09: Native Fetch and Location Input
 
+- Disabled the public workers.dev address at the owner's request; my-rep.app remains the only maintained public address. Preview URLs remain disabled. Added deployment-configuration assertions to prevent accidental re-enabling.
+- Added an exact www redirect alias, canonical HTTPS/path normalization with query preservation, unknown-host rejection and regression tests for redirect loops, authority injection and noncanonical API POSTs. No wildcard route is introduced.
 - Fixed the Worker native fetch receiver: storing unbound fetch as a service method prevented real outbound calls even though arrow-function HTTP mocks passed. A native workerd data-URL regression reproduced the failure before the fix and passes with fetch bound to globalThis.
 - Normalize Unicode, repeated whitespace and commas before geocoding. Accept city/state and ZIP queries without requiring exact street formatting; never guess a different representative or district from a fuzzy name match.
 - Separate sanitized network, timeout, invalid-response and no-location errors. Add native-runtime, normalization and desktop/mobile input tests; live provider validation remains a separate release gate.

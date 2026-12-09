@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { SELF, env, runInDurableObject, evictDurableObject, reset } from 'cloudflare:test';
-import { readBody } from './index';
+import { canonicalRedirect, readBody } from './index';
 const site = (env as any).SITE_URL;
 afterEach(async () => { await reset(); });
 describe('production routes', () => {
@@ -28,7 +28,27 @@ describe('production routes', () => {
   it.each(['/does-not-exist', '/src/main.jsx', '/.streamlit/secrets.toml', '/server.py'])('returns a true 404 at %s', async path => { const r = await SELF.fetch(`${site}${path}`); expect(r.status).toBe(404); expect(await r.text()).toContain('That page is not on the map'); });
   it('returns JSON for unknown APIs even with HTML accept', async () => { const r = await SELF.fetch(`${site}/api/missing`, { headers: { Accept: 'text/html' } }); expect(r.status).toBe(404); expect(r.headers.get('Content-Type')).toContain('application/json'); });
   it('serves noindex demo and redirects old query URL', async () => { const r = await SELF.fetch(`${site}/demo`); expect(r.headers.get('X-Robots-Tag')).toBe('noindex'); const old = await SELF.fetch(`${site}/?demo=1`, { redirect: 'manual' }); expect(old.status).toBe(301); expect(old.headers.get('Location')).toBe(`${site}/demo`); });
-  it('noindexes noncanonical workers.dev previews', async () => { const r = await SELF.fetch('https://my-rep.wpimedia.workers.dev/'); expect(r.headers.get('X-Robots-Tag')).toBe('noindex'); });
+  it.each(['my-rep.wpimedia.workers.dev', 'preview-my-rep.wpimedia.workers.dev', 'random.my-rep.app', 'my-rep.app.evil.test'])('rejects unsupported hostname %s', async host => { const r = await SELF.fetch(`https://${host}/`); expect(r.status).toBe(421); expect(r.headers.get('X-Robots-Tag')).toBe('noindex'); expect(r.headers.get('Location')).toBeNull(); });
+  it.each([
+    ['http://my-rep.app/about?x=1', '/about?x=1'],
+    ['http://www.my-rep.app/about.html?x=1', '/about?x=1'],
+    ['https://www.my-rep.app/about/?x=1', '/about?x=1'],
+    ['https://my-rep.app/index.html?x=1', '/?x=1'],
+    ['https://www.my-rep.app/not-found?x=1', '/not-found?x=1'],
+    ['https://www.my-rep.app//evil.test/path?x=1', '//evil.test/path?x=1'],
+  ])('canonicalizes %s in one redirect without losing the query', async (input, path) => {
+    const r = await SELF.fetch(input, { redirect: 'manual' });
+    expect(r.status).toBe(308); expect(r.headers.get('Location')).toBe(`${site}${path}`);
+  });
+  it('does not redirect a canonical URL or local development', () => {
+    expect(canonicalRedirect(new Request(`${site}/about`), env as any)).toBeNull();
+    expect(canonicalRedirect(new Request('http://127.0.0.1:8790/about'), { ...env, LOCAL_DEV: 'true' } as any)).toBeNull();
+    expect(canonicalRedirect(new Request('http://my-rep.app/about'), { ...env, LOCAL_DEV: 'true' } as any)).toBeNull();
+  });
+  it('does not forward POST bodies from an alias', async () => {
+    const r = await SELF.fetch('https://www.my-rep.app/api/lookup', { method: 'POST', body: '{}' });
+    expect(r.status).toBe(400); expect(r.headers.get('Location')).toBeNull();
+  });
   it('health is no-store and reports native runtime', async () => { const r = await SELF.fetch(`${site}/api/health`); expect((await r.json() as any).runtime).toBe('cloudflare-workers'); expect(r.headers.get('Cache-Control')).toBe('no-store'); });
   it('blocks cross-origin API use', async () => { const r = await SELF.fetch(`${site}/api/lookup`, { method: 'POST', headers: { Origin: 'https://evil.test', 'Content-Type': 'application/json' }, body: '{"query":"Detroit"}' }); expect(r.status).toBe(403); expect(r.headers.get('Access-Control-Allow-Origin')).toBeNull(); });
   it('rejects unsupported method', async () => { const r = await SELF.fetch(`${site}/api/lookup`); expect(r.status).toBe(405); });

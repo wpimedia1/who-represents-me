@@ -17,6 +17,7 @@ This is the release/operations checklist for the single Cloudflare Workers appli
 - Enforce JSON-only API POST, same-origin browser use, 4096-byte actual body limits, fixed provider hosts and timeouts. Reject credential-bearing redirects.
 - Bound provider responses (4 MiB), cache serialized payload (8 MiB), entries (256), and TTL. Do not cache upstream errors. These byte budgets are not a precise measurement of total JavaScript heap overhead.
 - Confirm deployed HTTPS, HSTS, CSP, no-sniff and framing protection. API responses must remain no-store; HTML no-transform prevents injected analytics without broadening CSP.
+- Keep workers.dev and preview URLs disabled for this deployment. Redirect the exact www alias to the canonical HTTPS origin; reject unrecognized hosts and noncanonical API POSTs. Test query preservation and redirect authority injection. Do not mistake noindex for disabling an address, or a sampled DNS lookup for a complete zone inventory.
 - No user accounts, saved records, passwords or reset tokens exist. Login/logout/reset tests are N/A. Add genuine session invalidation, expiring one-use reset tokens and authorization tests if accounts are introduced.
 - The API is intentionally public/read-only; browser origin checks are not authentication or a complete bot-abuse defense.
 

@@ -4,18 +4,18 @@
 
 The only supported deployment is a native Cloudflare Worker with built assets in `frontend/dist/client`. It serves the UI and `/api` on the same origin. Never upload raw `frontend/` source. No Docker, Python server, or static Sites adapter is involved.
 
-The maintained instance is Worker `my-rep` at https://my-rep.app, with https://my-rep.wpimedia.workers.dev as a noindex alternate origin. Owner-managed provider secrets are intentionally separate from source/build/deployment work.
+The maintained instance is Worker `my-rep` at https://my-rep.app. The public workers.dev address and preview URLs are disabled in the deployment configuration. The exact `www.my-rep.app` hostname is attached only to redirect GET/HEAD requests to the canonical HTTPS origin, preserving paths and queries; it never serves a duplicate site. Known `.html` and trailing-slash page aliases normalize in the same redirect. Noncanonical API writes are rejected instead of forwarded. No wildcard DNS or wildcard Worker route is configured by this project; unrecognized hosts reaching the Worker return 421. Owner-managed provider secrets are intentionally separate from source/build/deployment work.
 
 ## Deploy Your Fork
 
 1. Use Node.js 22, clone your fork, and run `npm ci`.
-2. Edit `wrangler.jsonc`: set your Worker `name`, `vars.SITE_URL` to your real HTTPS origin, and `routes` to your own custom domain. If using only your workers.dev origin, remove `routes` and use that HTTPS origin as SITE_URL. No account ID is embedded in the configuration.
+2. Edit `wrangler.jsonc`: set your Worker `name`, `vars.SITE_URL` to your real HTTPS origin, and `routes` to your own custom domain. If using only your own workers.dev origin for a fork, explicitly set `workers_dev: true`, remove `routes`, and use that HTTPS origin as SITE_URL. Update the repository deployment assertions for your fork's intentional domain configuration. No account ID is embedded in the configuration.
 3. Authenticate to **your own account** with `npx wrangler login`; verify it with `npx wrangler whoami`. For CI use a least-privilege token in the hosting provider's secret settings, never committed source.
 4. If changing the domain shown on the social card, run `node scripts/generate-brand-assets.mjs` and review the generated asset.
 5. Install browser binaries with `npx playwright install chromium`, then run `npm run verify` and both npm audits.
 6. Deploy with `npm run deploy`. This runs the verification gates before `wrangler deploy --keep-vars`. It preserves existing dashboard variables and secrets. The source configuration owns the declared domain and public variables; review configuration before every deploy.
 7. Set `OPEN_API_KEY` and `CONGRESS_API_KEY` as **Worker Secrets** under the Worker's runtime **Settings > Variables and Secrets**, with type **Secret**. The separate **Builds** variables section only supplies the build process, not runtime requests. Account-level **Secrets Store** entries alone are not bound to this application. OpenStates is required for lookup; Congress enables federal bills. No API keys belong in frontend variables, logs, URLs rendered to users, or the repository.
-8. Run `node scripts/verify-release.mjs https://your-origin` and `npm run test:providers -- https://your-origin`. Real-provider checks are separate from fixture tests and can fail because of coverage, quota, or configuration. The health endpoint confirms configuration presence, not key validity.
+8. Run `node scripts/verify-release.mjs https://your-origin`, `npm run test:providers -- https://your-origin`, and `npm run test:live-browser -- https://your-origin`. Public release verification checks the configured canonical redirects as well as metadata/assets. Real-provider checks are separate from fixture tests and can fail because of coverage, quota, or configuration. The health endpoint confirms configuration presence, not key validity.
 
 For local lookup, copy `.dev.vars.example` to `.dev.vars`, enter your own keys, and use `npm run dev` on port 8787. Do not commit that file. Local fixtures need no provider keys. The API does not silently substitute sample records when configuration is absent.
 

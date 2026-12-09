@@ -14,6 +14,9 @@ test('there is only one supported runtime and hosting adapter', () => {
   for (const p of ['server.py', 'streamlit_app.py', 'Dockerfile', 'compose.yaml', 'requirements.txt', 'frontend/worker/index.js', 'frontend/scripts/prepare-sites-build.mjs']) assert(!existsSync(p), `Obsolete runtime: ${p}`);
   const config = JSON.parse(readFileSync('wrangler.jsonc'));
   assert.equal(config.main, 'cloudflare/index.ts'); assert(!config.account_id);
+  assert.equal(config.workers_dev, false, 'The maintained deployment must use its custom domain only');
+  assert.equal(config.preview_urls, false, 'Public preview URLs must remain disabled');
+  assert.deepEqual(config.routes, [{ pattern: 'my-rep.app', custom_domain: true }, { pattern: 'www.my-rep.app', custom_domain: true }]);
   const dev = JSON.parse(readFileSync('.devcontainer/devcontainer.json', 'utf8').replace(/^\uFEFF/, ''));
   assert(dev.image.includes('javascript-node')); assert.equal(dev.postAttachCommand, 'npm run dev');
 });

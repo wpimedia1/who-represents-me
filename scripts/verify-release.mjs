@@ -3,7 +3,8 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { pages } from '../frontend/src/pages.mjs';
 const base = process.argv[2];
-const site = JSON.parse(await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8')).vars.SITE_URL;
+const config = JSON.parse(await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+const site = config.vars.SITE_URL;
 const file = p => new URL(`../frontend/dist/client/${p}`, import.meta.url);
 const results = [];
 async function resource(path) {
@@ -44,6 +45,18 @@ if (base) {
   for (const path of ['/not-a-real-page', '/.streamlit/secrets.toml', '/src/main.jsx']) assert.equal((await resource(path)).status, 404, path);
   const missing = await resource('/api/missing'); assert.equal(missing.status, 404); assert(missing.headers.get('Content-Type')?.includes('application/json'));
   const health = await resource('/api/health'); assert.equal(health.status, 200); assert.equal(JSON.parse(health.body).runtime, 'cloudflare-workers'); assert.equal(health.headers.get('Cache-Control'), 'no-store');
+  if (new URL(base).origin === site) {
+    const canonicalHost = new URL(site).hostname;
+    const aliases = [`http://${canonicalHost}`];
+    if (config.routes?.some(route => route.pattern === `www.${canonicalHost}`)) aliases.push(`http://www.${canonicalHost}`, `https://www.${canonicalHost}`);
+    for (const origin of aliases) {
+      const r = await fetch(`${origin}/about.html?source=release-check`, { redirect: 'manual' });
+      assert.equal(r.status, 308, origin);
+      assert.equal(r.headers.get('Location'), `${site}/about?source=release-check`, origin);
+      await r.body?.cancel();
+      results.push({ origin, redirect: `${site}/about?source=release-check`, status: 308 });
+    }
+  }
 }
 const release = JSON.parse((await resource('/build-info.json')).body);
 const result = { verifiedAt: new Date().toISOString(), target: base || 'local production build', release, checks: results, passed: true };
