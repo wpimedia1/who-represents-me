@@ -1,9 +1,18 @@
 import { describe, it, expect, vi } from 'vitest';
-import { CivicService, ServiceError, coordinates, normalizePerson, safeUrl, validGeometry } from './service';
+import { CivicService, ServiceError, coordinates, normalizeLocation, normalizePerson, safeUrl, validGeometry } from './service';
 const basePerson = { id: 'ocd-person/test', name: 'Test Official', current_role: { org_classification: 'upper', district: '1' }, jurisdiction: { id: 'ocd-jurisdiction/country:us/state:mi/government', name: 'Michigan' } };
 const polygon = { type: 'Polygon', coordinates: [[[-84, 42], [-83, 42], [-83, 43], [-84, 42]]] };
 function service(payload: unknown) { const fetcher = vi.fn(async () => Response.json(payload)); return { value: new CivicService({ OPEN_API_KEY: 'test-open', CONGRESS_API_KEY: 'test-congress' }, async () => () => {}, fetcher as typeof fetch), fetcher }; }
 describe('validation', () => {
+  it.each([
+    ['  detroit   mi  ', 'detroit mi'],
+    [' Detroit ,,,  MI, ', 'Detroit, MI'],
+    ['DETROIT\tMI', 'DETROIT MI'],
+    ['48201', '48201'],
+    ['Ｄｅｔｒｏｉｔ， ＭＩ', 'Detroit, MI'],
+    ["  123   O'Connor St.\nDetroit , MI  ", "123 O'Connor St. Detroit, MI"],
+  ])('accepts ordinary location formatting: %s', (input, expected) => expect(normalizeLocation(input)).toBe(expected));
+  it.each([null, 123, '', ' , , ', 'x'.repeat(201)])('rejects invalid normalized location %s', value => expect(() => normalizeLocation(value)).toThrow(ServiceError));
   it.each(['javascript:alert(1)', 'data:text/html,x', '//evil.test', 'https://user:secret@example.com', null])('rejects unsafe URL %s', value => expect(safeUrl(value)).toBeNull());
   it('preserves HTTPS links', () => expect(safeUrl('https://example.com/')).toBe('https://example.com/'));
   it.each([[null, 0], ['', 0], [true, 0], [NaN, 0], [91, 0], [0, 181], [Infinity, 0]])('rejects coordinates %s %s', (a, b) => expect(() => coordinates(a, b)).toThrow(ServiceError));
@@ -14,6 +23,21 @@ describe('validation', () => {
   it('normalizes missing and malformed optional fields', () => expect(normalizePerson({ ...basePerson, current_role: 'bad', jurisdiction: null, links: [null], offices: [null] }).offices).toEqual([]));
 });
 describe('provider contracts', () => {
+  it('calls native Worker fetch without changing its receiver', async () => {
+    const value = new CivicService({}, async () => () => {});
+    await expect(value.get('Runtime check', 'data:application/json,%7B%22ok%22%3Atrue%7D')).resolves.toEqual({ ok: true });
+  });
+  it('distinguishes invalid JSON from a connection failure without exposing the response', async () => {
+    const value = new CivicService({}, async () => () => {}, (async () => new Response('<html>private-upstream-data</html>')) as typeof fetch);
+    await expect(value.get('Location search', 'https://example.com')).rejects.toThrow('Location search returned an invalid response. Please try again later.');
+  });
+  it('normalizes a lookup before geocoding without guessing a different place', async () => {
+    const { value } = service({});
+    const geocode = vi.spyOn(value, 'geocode').mockResolvedValue({ name: 'Detroit, MI', lat: 42, lng: -83, approximate: true });
+    vi.spyOn(value, 'people').mockResolvedValue([]);
+    await value.lookup({ query: '  detroit ,,,  mi  ' });
+    expect(geocode).toHaveBeenCalledWith('detroit, mi');
+  });
   it('identifies fork geocoding traffic with the configured origin', async () => {
     const fetcher = vi.fn(async () => Response.json([{ lat: '42', lon: '-83' }]));
     const value = new CivicService({ SITE_URL: 'https://fork.example' }, async () => () => {}, fetcher as typeof fetch);

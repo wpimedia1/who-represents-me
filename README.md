@@ -31,7 +31,9 @@ npm --prefix frontend audit
 
 ## Behavior and Sources
 
-- User-submitted locations are geocoded with Nominatim; city/ZIP centers are explicitly approximate.
+For an actual deployed UI lookup (without browser fixtures), run `npm run test:live-browser -- https://your-domain.example` after configuring your own runtime secrets. This opt-in check consumes real provider quota and records desktop/mobile evidence in ignored `output/`.
+
+- User-submitted locations are geocoded with Nominatim. City/state or ZIP queries work without exact street formatting; repeated spaces/commas and Unicode presentation forms are normalized. City/ZIP centers are explicitly approximate. Arbitrary spelling correction is not promised, and ambiguous places should be refined with a state or street address.
 - OpenStates provides representatives and state bills. Federal coverage depends on its returned records. Congress.gov bills require an authoritative Bioguide ID; names are never guessed.
 - Census outlines are matched to the representative's district. Sources are dated: 119th Congress, 2024 state legislative districts, and 2026 state boundaries for U.S. senators. Confirm current election boundaries with election authorities.
 - Missing district data is labeled unavailable, not assumed statewide. Missing records and outages are explicit; fictional demo data is never returned by live APIs.

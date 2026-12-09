@@ -26,6 +26,7 @@ test('direct Wrangler deployment builds assets from a fresh checkout', () => {
   const config = JSON.parse(readFileSync('wrangler.jsonc'));
   const pkg = JSON.parse(readFileSync('package.json'));
   assert.equal(config.build.command, 'npm run build:assets');
+  assert.equal(config.keep_vars, true, 'Connected deploys must preserve owner-managed dashboard variables');
   assert.match(pkg.scripts['build:assets'], /npm --prefix frontend ci/);
   assert.match(pkg.scripts['build:assets'], /build:production/);
   assert(!/wrangler|types|npm run build(?:\s|$)/.test(pkg.scripts['build:assets']), 'The Wrangler hook must not recursively invoke Wrangler');

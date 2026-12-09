@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "my-rep",
+  "keep_vars": true,
   "main": "cloudflare/index.ts",
   "build": {
     "command": "npm run build:assets"

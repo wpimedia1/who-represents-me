@@ -80,6 +80,19 @@ test('successful lookup, map, contacts, long bills, escaping and district labels
   await page.screenshot({ path: `output/browser-success-${page.viewportSize().width}.png`, fullPage: true });
 });
 
+test('loosely formatted locations are submitted without strict address validation', async ({ page }) => {
+  await mockSuccess(page); await page.goto('/');
+  await expect(page.getByText(/City and state or ZIP code works too/)).toBeVisible();
+  for (const query of ['  detroit ,, mi  ', '48201']) {
+    await page.getByRole('textbox', { name: 'Address or city, state' }).fill(query);
+    const request = page.waitForRequest('**/api/lookup');
+    await page.getByRole('button', { name: 'Find representatives', exact: true }).click();
+    expect((await request).postDataJSON().query).toBe(query.trim());
+    await expect(page.locator('#profile-name')).toHaveText(people[0].name);
+    await expect(page.locator('button[type="submit"]')).toBeEnabled();
+  }
+});
+
 test('duplicate submit, loading and refresh while lookup is running', async ({ page }) => {
   const count = await mockSuccess(page, 500); await page.goto('/');
   await page.getByRole('textbox', { name: 'Address or city, state' }).fill('Detroit, MI');

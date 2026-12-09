@@ -134,7 +134,7 @@ export default function LiveWorkspace() {
     event.preventDefault();
     if (pending.current) return;
     if (query.trim().length < 2) {
-      setError("Enter a street address or city and state.");
+      setError("Enter an address, city and state, or ZIP code.");
       return;
     }
     pending.current = true;
@@ -227,7 +227,8 @@ export default function LiveWorkspace() {
               </button>
             </form>
             <p className="search-help" id="search-help">
-              Use a full street address for the most precise district match.
+              City and state or ZIP code works too. No special formatting needed.
+              A street address gives the most precise district match.
             </p>
             {error && (
               <p className="input-error" role="alert">

@@ -1,5 +1,12 @@
 # Change History
 
+## 2026-12-09: Native Fetch and Location Input
+
+- Fixed the Worker native fetch receiver: storing unbound fetch as a service method prevented real outbound calls even though arrow-function HTTP mocks passed. A native workerd data-URL regression reproduced the failure before the fix and passes with fetch bound to globalThis.
+- Normalize Unicode, repeated whitespace and commas before geocoding. Accept city/state and ZIP queries without requiring exact street formatting; never guess a different representative or district from a fuzzy name match.
+- Separate sanitized network, timeout, invalid-response and no-location errors. Add native-runtime, normalization and desktop/mobile input tests; live provider validation remains a separate release gate.
+- Set Wrangler keep_vars in source so connected deploys preserve dashboard variables even without the CLI flag. Provider credentials still belong in encrypted runtime Worker Secrets, not build variables or plaintext source.
+
 ## 2026-12-08: Fresh-Checkout Deployment Build
 
 - Fixed the connected Cloudflare build failure: its deploy-only command had no generated assets. Added a nonrecursive Wrangler custom build command so direct deployment generates frontend assets and security metadata before packaging, without relying on cached output or a dashboard build command. Type generation is separate from the asset-build hook.

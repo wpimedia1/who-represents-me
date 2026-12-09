@@ -14,6 +14,7 @@
     "dry-run": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
     "test:browser": "playwright test",
     "test:providers": "node scripts/smoke-providers.mjs",
+    "test:live-browser": "node scripts/smoke-browser.mjs",
     "verify": "npm run build && npm run check && npm test && npm run test:browser && npm run verify:release && npm run dry-run"
   },
   "devDependencies": {

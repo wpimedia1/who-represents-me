@@ -5,6 +5,12 @@ export class ServiceError extends Error {
 }
 export const object = (value: unknown): value is RecordData => value !== null && typeof value === 'object' && !Array.isArray(value);
 export const text = (value: unknown): string => typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '';
+export function normalizeLocation(value: unknown): string {
+  if (typeof value !== 'string') throw new ServiceError('Enter an address, city and state, or ZIP code (2-200 characters).', 400);
+  const query = value.normalize('NFKC').replace(/\s+/gu, ' ').replace(/\s*,(?:\s*,)*\s*/gu, ', ').replace(/^[,\s]+|[,\s]+$/gu, '');
+  if (query.length < 2 || query.length > 200) throw new ServiceError('Enter an address, city and state, or ZIP code (2-200 characters).', 400);
+  return query;
+}
 export function safeUrl(value: unknown): string | null {
   try {
     const url = new URL(text(value));
@@ -57,7 +63,8 @@ export class CivicService {
     const entry = this.cache.get(id);
     if (entry) { this.cacheBytes -= entry.bytes; this.cache.delete(id); }
   }
-  constructor(private keys: Keys, private reserveGeocode: () => Promise<() => void>, private fetcher: typeof fetch = fetch) {}
+  // Native Worker fetch requires its global receiver, unlike injected test functions.
+  constructor(private keys: Keys, private reserveGeocode: () => Promise<() => void>, private fetcher: typeof fetch = globalThis.fetch.bind(globalThis)) {}
   async cached<T>(key: unknown[], ttl: number, loader: () => Promise<T>): Promise<T> {
     const id = JSON.stringify(key), entry = this.cache.get(id), now = Date.now();
     for (const [k, v] of this.cache) if (v.expires <= now) this.removeCached(k);
@@ -98,7 +105,8 @@ export class CivicService {
       if (error instanceof ServiceError) throw error;
       // Never report URL-bearing fetch errors: Congress query strings contain a key.
       if (error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name)) throw new ServiceError(`${service} timed out. Please try again.`);
-      throw new ServiceError(`${service} could not be reached or returned unreadable data.`);
+      if (error instanceof SyntaxError) throw new ServiceError(`${service} returned an invalid response. Please try again later.`);
+      throw new ServiceError(`${service} could not be reached. Please try again.`);
     }
   }
   async geocode(query: string) {
@@ -109,7 +117,7 @@ export class CivicService {
         if (!endpoint) throw new ServiceError('Location search is not configured correctly.', 503);
         const data = await this.get('Location search', endpoint, { q: query, format: 'json', limit: 1, countrycodes: 'us', addressdetails: 1 }, { 'User-Agent': `MyRep/1.0 (+${this.keys.SITE_URL || 'https://my-rep.app'}/about)` });
         if (!Array.isArray(data)) throw new ServiceError('Location search returned an invalid response.');
-        if (!data.length) throw new ServiceError('No U.S. location found. Try a street address with city and state.', 404);
+        if (!data.length) throw new ServiceError('No U.S. location found. Try the city and state or a 5-digit ZIP code; exact street formatting is not required.', 404);
         if (!object(data[0])) throw new ServiceError('Location search returned an invalid response.');
         const [lat, lng] = coordinates(data[0].lat, data[0].lon);
         return { name: text(data[0].display_name) || query, lat, lng, approximate: !['house', 'building', 'amenity'].includes(data[0].addresstype) };
@@ -158,9 +166,9 @@ export class CivicService {
     });
   }
   async lookup(data: RecordData) {
-    if (typeof data.query !== 'string' || data.query.trim().length < 2 || data.query.trim().length > 200) throw new ServiceError('Enter a U.S. address or city and state (2-200 characters).', 400);
+    const query = normalizeLocation(data.query);
     if (!this.keys.OPEN_API_KEY) throw new ServiceError('Representative lookup is not configured. The site operator must add the OpenStates API key.', 503);
-    const location = await this.geocode(data.query.trim());
+    const location = await this.geocode(query);
     return { location, people: await this.people(location.lat, location.lng), coverage: 'OpenStates covers state legislators. Federal records appear only when supplied by the provider.' };
   }
   async details(data: RecordData) {

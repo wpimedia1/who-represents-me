@@ -1,6 +1,14 @@
 # My Rep Release Verification
 
-Verified December 8, 2026 (public checks at 2026-12-09 03:56 UTC). This report supersedes earlier incomplete release reports and distinguishes application delivery from owner-managed provider activation.
+## December 9 Correction In Progress
+
+The owner has now configured runtime credentials: both public origins report `lookup_configured: true`. This confirms presence, not validity. Actual lookup exposed an application defect: native Worker fetch was stored unbound and called as a service method. The prior arrow-function HTTP mocks did not detect that invalid receiver. A new native workerd data-URL test reproduced the failure before the fix and passed after binding fetch to globalThis.
+
+The correction also normalizes loosely formatted location input, distinguishes sanitized network/JSON errors, and preserves dashboard variables during connected deployment. Local verification and real-provider publication evidence are being collected; the historical fixture-only release below is not evidence of successful live lookup. The opt-in `test:live-browser` command now checks real desktop/mobile lookup without API interception.
+
+## Historical December 8 Verification
+
+Verified December 8, 2026 (public checks at 2026-12-09 03:56 UTC). The sections below describe that release only; its deferred-activation status is superseded by the December 9 correction above.
 
 ## Status
 
