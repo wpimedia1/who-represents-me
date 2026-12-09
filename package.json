@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "npm --prefix frontend ci && npm --prefix frontend run build:production && npm run types",
+    "build": "npm run build:assets && npm run types",
+    "build:assets": "npm --prefix frontend ci && npm --prefix frontend run build:production",
     "dev": "wrangler dev --port 8787 --var LOCAL_DEV:true",
     "types": "wrangler types cloudflare/generated/bindings.d.ts --include-runtime=false",
     "deploy": "npm run verify && wrangler deploy --keep-vars",

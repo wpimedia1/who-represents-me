@@ -19,6 +19,8 @@ jobs:
             frontend/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Package directly from a fresh checkout
+        run: npm run dry-run
       - run: npm run verify
       - run: npm audit
       - run: npm --prefix frontend audit

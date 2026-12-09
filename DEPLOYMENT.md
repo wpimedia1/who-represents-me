@@ -21,7 +21,7 @@ For local lookup, copy `.dev.vars.example` to `.dev.vars`, enter your own keys, 
 
 ## Connected Builds
 
-Use repository root `/`, branch `main`, build command `npm ci && npm run build && npm run check && npm test && npm run verify:release`, and deploy command `npx wrangler deploy --keep-vars`. GitHub CI additionally runs Playwright and dependency audits. Require CI before promoting changes; Cloudflare build integration settings are configured in the dashboard, not created by the source file. Do not restore the old raw-frontend upload setup.
+Use repository root `/`, branch `main`, and deploy command `npx wrangler deploy --keep-vars`. Wrangler's checked-in `build.command` runs `npm run build:assets` before packaging, including when Cloudflare has no separate build command. The hook compiles/prerenders assets and security metadata without invoking Wrangler again; type generation remains a separate development/verification step. A plain `npx wrangler deploy` also builds the missing assets; `--keep-vars` additionally preserves undeclared dashboard variables. No cached or committed `dist` directory is required. GitHub CI runs the full verification suite and dependency audits. Require CI before promoting changes; dashboard integration settings are separate from source configuration. Do not restore the old raw-frontend upload setup.
 
 ## Privacy and Capacity
 

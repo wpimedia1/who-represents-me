@@ -1,5 +1,10 @@
 # Change History
 
+## 2026-12-08: Fresh-Checkout Deployment Build
+
+- Fixed the connected Cloudflare build failure: its deploy-only command had no generated assets. Added a nonrecursive Wrangler custom build command so direct deployment generates frontend assets and security metadata before packaging, without relying on cached output or a dashboard build command. Type generation is separate from the asset-build hook.
+- Added a repository regression check for this deployment contract. See the release report for verification and publication status.
+
 ## 2026-12-07: Cloudflare-Only My Rep Release
 
 - Corrected My Rep branding across UI, titles/descriptions, Open Graph, structured data, social image, README and current instructions. Added explicit naming assertions; previous existence/uniqueness checks missed the mismatch.
