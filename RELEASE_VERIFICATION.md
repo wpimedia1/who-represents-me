@@ -1,115 +1,108 @@
-# Production Release Verification
+# My Rep Release Verification
 
-Verified December 7, 2026, approximately 8:32 PM America/New_York (2026-12-08 01:32 UTC).
+Verified December 8, 2026 (public checks at 2026-12-09 03:56 UTC). This report supersedes earlier incomplete release reports and distinguishes application delivery from owner-managed provider activation.
 
 ## Status
 
-The built UI and native API are deployed and publicly verified at https://my-rep.app and https://my-rep.wpimedia.workers.dev. The blank-page defect is fixed. **Live representative lookup is not operational yet:** Worker Secrets are absent. The deployed health response reports `lookup_configured: false`, and lookup returns an actionable 503 asking the operator to add the OpenStates key. No fabricated or demo results are substituted.
+The Cloudflare-only My Rep application and repository corrections are committed, pushed, deployed through the Git-connected Cloudflare build, and verified. Both https://my-rep.app and https://my-rep.wpimedia.workers.dev serve the corrected release. The missing-assets connected-build failure is resolved; its new build and GitHub CI both passed.
 
-The owner must set `OPEN_API_KEY` and `CONGRESS_API_KEY` as Cloudflare Worker Secrets. The agent has not uploaded either key. Real OpenStates/Congress/Census lookup flows on the deployed Free plan remain unverified until those secrets are configured. Local mocked tests do not prove production credential validity or production workload capacity.
+**Live provider lookup is not activated yet.** As explicitly requested, the owner will configure OPEN_API_KEY and CONGRESS_API_KEY as Worker Secrets after application delivery. No keys were uploaded or requested. Production currently reports `lookup_configured: false` and returns an actionable 503 for a valid search. The site does not substitute fictional results. Real-provider success, credential validity, coverage and workload capacity are not claimed.
 
 ## Provenance
 
-| Evidence | Observed value |
+| Evidence | Verified value |
 | --- | --- |
-| Worker | `my-rep` |
-| Cloudflare version | `c8357e90-bfae-42d1-8d7f-f54b24833ea6` |
-| Source base commit | `16ece84f4d4d03bce205213a808463e5f84ae527` |
-| Source-tree SHA-256 | `ee63880b2f05b0bede4f00317c2f3b2dc477c71de5959a97fde340554f850763` |
-| Build time | `2026-12-08T01:31:21.448Z` |
-| Worktree | Dirty: these production changes are not committed or pushed |
-| Restore branch | `restore/pre-cloudflare-2026-12-07` at the source base commit |
+| Application/build correction commit | `8f18a9bc2af807ea492c7ac949d4de10cf4d053c` |
+| Earlier UI/security/cleanup commit | `31da6b2647046d2065279b41aaeb7916ef32594e` |
+| Cloudflare connected build | `a9e82a01-a322-4643-98d6-457a84eb6ed5`, success |
+| Cloudflare version | `b8c15d48-2fa8-450c-8f65-a2392ab09146` |
+| Public build time | `2026-12-09T03:53:13.665Z` |
+| Public source-tree SHA-256 | `eefcc13f4773f8b402318980197842348528de8427dc51f5b0ecbfcb8337fa32` |
+| Public build worktree | Clean |
+| GitHub CI | [48224108415: passed](https://github.com/wpimedia1/who-represents-me/actions/runs/48224108415) |
+| Independent artifact comparison | Both public manifests match the source commit/hash in downloaded Linux CI evidence |
+| Branding asset comparison | Both public social-card files match the reviewed local image bytes |
+| Restore branch, pushed | `restore/pre-production-cleanup-2026-12-07` at `5908a33d7bb785634051d8450166328a8a6ae98c` |
 
-Both public `build-info.json` responses match the local build manifest exactly. The source-tree hash covers Git-tracked and nonignored candidate source files with their paths; it excludes ignored build/private files and this evidence report to avoid a circular hash. It is evidence of artifact identity, not a signed third-party attestation. Base commit alone does not identify this uncommitted release.
+[Public manifest](https://my-rep.app/build-info.json) and [application commit](https://github.com/wpimedia1/who-represents-me/commit/8f18a9bc2af807ea492c7ac949d4de10cf4d053c).
 
-Public manifest: https://my-rep.app/build-info.json
+This report is an evidence-only change following that source commit. A later report-only commit or rebuild can have a newer commit/version/build timestamp without changing application source. The hash excludes this report and ignored/private/generated files; Linux CI and Cloudflare hashes were compared directly. Raw source-file bytes can differ across Windows/Linux line endings. This is reproducible provenance, not a signed third-party security attestation.
 
-Local machine-readable evidence, intentionally ignored by Git:
+## Deployment Failure and Correction
 
-- `output/verification-build.json`
-- `output/verification-my-rep.app.json`
-- `output/verification-my-rep.wpimedia.workers.dev.json`
-- `output/production-api-check.json`
-- `output/production-home-1440.png`, `production-home-768.png`, `production-home-390.png`, `production-home-320.png`
+The failed connected-build log showed dependency installation followed directly by `npx wrangler deploy`, with no generated `frontend/dist/client`. Prior manual deployment success did not test this fresh-checkout path.
 
-Reproduce public checks with `node scripts/verify-release.mjs https://my-rep.app`. Run `frontend/scripts/check-production-ui.js` through Playwright on the target origin for browser checks. See DEPLOYMENT.md for commands.
+The committed Wrangler hook now runs `npm run build:assets`: install locked frontend dependencies, compile React/Vite, prerender pages, and generate security metadata before packaging. It does not invoke Wrangler recursively. Type generation is separate; putting it inside the hook caused recursion during local verification and was corrected before the fix was pushed.
 
-## Root Cause and Corrections
+Generated output was moved aside, not deleted, and direct packaging passed. GitHub CI repeats this fresh-checkout packaging check before the complete suite. The actual Cloudflare connected build then succeeded using its existing deploy command. No dashboard command change, billing change, token expansion or browser interaction was required for the successful release.
 
-The original Worker version `59738d81-16cc-4152-a99c-4ac5d9f9e298` served raw frontend HTML: empty React root and `/src/main.jsx`, with no working `/api/health`. Uploading source instead of compiled assets caused the blank page.
+The prior local npm ENOTEMPTY problem was resolved by reinstalling the frontend dependencies. The earlier approval-service limitation is no longer blocking publication. Neither remains a reason for an unfinished release.
 
-The replacement deploys compiled, prerendered React assets plus a native TypeScript Worker API and shared Durable Object. It preserves the map-first design, exact identifier matching, Congress query-key authentication, and OpenStates header authentication. It adds validated provider handling, shared persisted rate limits, bounded JSON request bodies, private API responses, sanitized errors/logging, security headers, meaningful static content, and release verification.
+## Request Coverage
 
-Deployment exposed two additional issues, both fixed and retested:
+| Request | Implementation and verification |
+| --- | --- |
+| Exact name and domain | My Rep in visible UI, titles, OG identity, WebSite schema, social image and current guides; canonical https://my-rep.app. Assertions test the actual name. Valid GitHub repository identifiers remain unchanged. |
+| Chosen professional district UI | Map-first search/profile workspace preserved; sourced district outlines, office contacts and bills. Shared DistrictMap is independent of fictional demo profiles. |
+| Repository housekeeping | Removed Flask/Streamlit, Python requirements/tests, Docker/Compose and the static Sites adapter. Earlier implementations remain in Git history, not competing runtime paths. All retained public assets have callers. |
+| Codespaces and open-source use | Node 22/Workers on port 8787; contributors use their own account, domain and keys; no account ID embedded in config. Current README, contributing/deployment guides and changelog describe the same architecture. |
+| Unused parent dependency | Removed frontend parent-package dependency and orphan lock entries; regression test prevents recurrence. |
+| API-key transport | Congress retains provider-compatible outbound api_key query auth; OpenStates retains X-Api-Key. Mocked HTTP tests assert both. Query-key logging exposure is documented. No Google API is used, so x-goog-api-key is N/A. |
+| Federal matching and missing data | Authoritative identifiers only; no fuzzy federal resolution, fabricated districts, records or live-data demo fallback. |
+| Missing district label | District unavailable rather than invented Statewide; legitimate U.S. Senate statewide representation retained. |
+| State resilience | Duplicate-submit lock, refresh during lookup, stale-detail cancellation, partial failure and explicit retry tested. Refresh clears the search rather than retaining private input. |
+| Mobile | Successful data-heavy flows at 1440, 768, 390 and 320 pixels; long names/bills wrap; card and page overflow asserted. |
+| Errors | Actionable known errors, sanitized internal errors, no leaked provider keys/URLs. Maps can remain available during a bill outage with an explicit error/retry. |
+| Injection/access/security | Input/coordinate/identifier validation, bounded request/upstream/cache sizes, React escaping, validated external links, strict headers, rate/geocoder limits and secret-safe logging. See SECURITY_CHECKLIST.md. |
+| Login/logout/password reset | N/A: there is no account, password, session or saved-user-record subsystem. The read-only public API is intentionally public; origin checks are not authentication. |
+| Successful lookup tests | Worker lookup/details integration with mocked external HTTP; deployed UI success flows with browser-only fixtures. These are not represented as live upstream success. |
+| Restore and history | Restore checkpoint/branch pushed before cleanup. Private ignored settings preserved. No force-push/history rewrite. The earlier vc backup deletion remains recorded in Git history. |
 
-- A custom CPU-limit override was rejected on the Free plan. Removed the override; kept platform defaults. No billing or plan upgrade.
-- Cloudflare injected an analytics beacon blocked by CSP. HTML now sends `public, no-cache, no-transform`, preventing injection without broadening CSP. API responses remain `no-store`. Added a regression test and live assertion. This follows [Cloudflare's documented behavior](https://developers.cloudflare.com/web-analytics/get-started/).
+The earlier Streamlit-canonical/linkage plan was superseded by the user's later full frontend rebuild and Cloudflare-only deployment choice. It is not retained as a second application.
 
-Updated README, deployment instructions, security checklist, frontend instructions/design QA, and CI to match the actual Workers architecture. Python/Streamlit and Docker remain explicitly labeled local alternatives; the Sites adapter is static/demo-only.
+## Ten Deployment Checks
 
-## Automated Checks
+| Check | Verified deployed behavior |
+| --- | --- |
+| Custom 404 | Branded page with actual HTTP 404; unknown API routes return JSON 404. |
+| CTA above fold | Lookup input and submit visible at all four tested widths. |
+| Meta title per page | Distinct prerendered titles ending in My Rep. |
+| Meta description per page | Page-specific descriptions in static HTML. |
+| Open Graph image | Reviewed My Rep social card; public bytes matched. |
+| Favicon set | SVG, PNG and Apple touch icon built and referenced. |
+| robots.txt | Search rules, API exclusions and named training-crawler restrictions; not access control. |
+| sitemap.xml | Five canonical information pages; demo/API excluded. |
+| Image alt text | Static image tags checked; UI images retain alt text. |
+| Loading states | Lookup/details pending states, duplicate-submit and recovery tested. |
+
+The demo is explicitly labeled and noindex, not an unfinished API or fallback. No speculative mass-generated location pages or ranking guarantees were added.
+
+## Test Results
 
 | Check | Result |
 | --- | --- |
-| Native Worker/service tests in workerd | 71 passed |
-| Python API and legacy tests | 58 passed |
-| Static Sites adapter tests | 4 passed |
-| TypeScript check | Passed |
-| Production frontend and prerender build | Passed |
-| Wrangler packaging dry run | Passed before publish; actual final deployment also succeeded |
-| Root and frontend npm audits | 0 known vulnerabilities |
-| Python dependency audit | No known vulnerabilities |
-| Git whitespace check | Passed |
-| Known local credential scan of public text assets | 2 values checked, 0 matches; no values printed |
+| Worker/service/integration tests in workerd | 84 passed |
+| Repository integrity/build-contract tests | 5 passed |
+| Local Playwright, four widths | 28 passed |
+| Complete suite | **117 passed** |
+| Production-origin Playwright, browser-only fixtures | **28 passed** |
+| Fresh-checkout direct packaging, local and Linux CI | Passed |
+| Production build, TypeScript, metadata verification, packaging dry run | Passed |
+| Root/frontend dependency audits | Zero known vulnerabilities |
+| GitHub CI for application commit | Passed, including fresh packaging, full suite and audits |
+| Cloudflare Git-connected build | Passed and published the verified source commit |
+| Both public origins: metadata/assets/headers/404/API checks | Passed |
+| Git whitespace and Markdown local-link checks | Passed |
+| Earlier known local key scan of public text candidates | Two values checked, zero matches; values not printed |
 
-Total automated tests: **133 passed**. Python emitted one existing local `.pytest_cache` write-permission warning; tests themselves passed. No unrelated filesystem-permission cleanup was performed. Docker execution remains unverified from the earlier unavailable-daemon condition.
+Browser fixture tests run in isolated headless Chromium and do not control the owner's browser. Browser-only upstream interception never modifies the deployed Worker or installs fake production responses. Street tiles are blocked in those tests to avoid depending on a third-party server; the explicit tile-error state and supplied district polygon remain testable.
 
-## Live Browser Checks
+## Evidence and Operator Steps
 
-Playwright passed on https://my-rep.app at 1440, 768, 390, and 320-pixel widths:
+Ignored local evidence includes `output/fresh-checkout-build.log`, `output/final-verification.log`, `output/browser-results-local.json`, `output/browser-results-production.json`, `output/browser-production.log`, public-origin verification JSON files, `output/production-api-check.json`, and downloaded CI evidence in `output/github-8f18a9b/`. GitHub CI publishes its verification artifacts. None are website assets.
 
-- Above-fold search CTA; no document overflow.
-- Double submit sends one request; mocked provider error re-enables search.
-- Refresh clears search input.
-- All five public information/search pages render meaningful content without JavaScript.
-- Unknown route returns HTTP 404 and the custom page.
-- Labeled sample profile switches correctly.
-- No JavaScript exceptions, hydration errors, or detected CSP errors after the injection fix.
+Reproduce source checks with `npm run verify` and both npm audits. Reproduce public checks with `node scripts/verify-release.mjs https://my-rep.app`; use BASE_URL with `npm run test:browser` for the separate fixture-based browser run.
 
-The mock outage is deliberately synthetic and is not a real provider-success test. Mobile and social-card screenshots were inspected. Earlier Python live-provider evidence is not counted as Cloudflare proof.
+After the owner adds Worker Secrets, run `npm run test:providers -- https://my-rep.app` and verify a real browser lookup. That intentionally deferred activation is the remaining operational step; no claim of successful credentialed production lookup is made.
 
-## Ten Launch Requirements
-
-| Requirement | Implementation and verification |
-| --- | --- |
-| Custom 404 | Worker returns actual 404, custom prerendered page; live and browser checked |
-| Above-fold CTA | Search action verified at all four viewport widths |
-| Per-page title | Unique titles on public pages and demo; release script checks |
-| Per-page description | Unique descriptions; release script checks |
-| Open Graph image | Branded 1200 x 630 PNG, metadata, HTTP 200 image response |
-| Favicons | SVG, PNG, apple touch icon; live HTTP 200 image responses |
-| robots.txt | Search crawlers allowed, API excluded, named training crawlers restricted |
-| sitemap.xml | Five canonical pages; excludes demo and API |
-| Image alt text | Prerender checks and no-JavaScript page checks; decorative images use empty alt |
-| Loading states | Lookup/detail busy states and lazy map indicator; submit lock and recovery tested |
-
-All indexable pages have canonical URLs and structured data. The canonical domain is indexable; workers.dev, demo, and errors receive noindex. Crawlers may choose whether to obey directives; no ranking or indexing guarantee. No scaled location pages were created.
-
-## Live API and Security Observations
-
-- `/api/health`: HTTP 200, native Workers runtime, `lookup_configured: false`.
-- Real lookup attempt: HTTP 503, explicit missing-configuration message, no credentials or internals disclosed.
-- Invalid input: HTTP 400. Cross-origin browser-style request: HTTP 403. Oversized JSON: HTTP 413.
-- Unknown API returns JSON 404. Raw source and `.streamlit/secrets.toml` return 404.
-- API cache policy is no-store. Public HTTPS and HSTS verified.
-- Congress query authentication remains intentional; proxy tracing must redact `api_key`. OpenStates uses `X-Api-Key`. Transport behavior has mocked regression coverage.
-- No login, logout, password reset, or user-account subsystem exists; those controls are N/A, not silently omitted from an existing auth system.
-- Automatic invocation logs/traces are disabled; application logs omit addresses and credentialed URLs. Account-level logging, alerting, deployment access, and edge abuse rules still require operator review.
-
-## Remaining Actions
-
-1. Owner adds both provider keys as Worker Secrets, then run real state/federal lookup and boundary/bill checks on the live runtime.
-2. Commit/push this tested source before relying on repository-triggered Cloudflare builds. This pass deployed directly with Wrangler; GitHub was not updated.
-3. Verify connected Workers Builds settings against DEPLOYMENT.md. Dashboard integration, operator alerts, and account-level security policies were not silently changed.
-
-Cloudflare agent tooling/OAuth setup is recorded separately in CLOUDFLARE_SETUP.md. Nothing in this report claims the missing provider setup is complete.
+Account MFA, registrar protection, account-level log retention, edge abuse rules and real-provider capacity require operator verification as documented in SECURITY_CHECKLIST.md. The CLI's inability to read Builds settings did not prevent the corrected connected build: its success, deployed version, public source identity and independent CI evidence were verified through separate interfaces.
