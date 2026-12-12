@@ -2,7 +2,7 @@
 
 ## December 11, 2026 Repair Pass
 
-Current release verification in progress. See [issue ledger](REPAIR_PLAN.md) and [search review](SEO_AUDIT.md). The December 9 results below belong to the previous release, not the new code.
+All six current repairs verified on the application release below. See [issue ledger](REPAIR_PLAN.md) and [search review](SEO_AUDIT.md). The December 9 results below belong to the previous release, not the new code.
 
 - Baseline 536aa1b, Cloudflare connected build 481d9e7e-62d0-436b-8680-fdca73074812, active version e9171357-d58a-4aa5-ab0b-2b18e4bfca5b before publication. Restore branch codex/pre-audit-repairs-2026-12-11.
 - R06: the [repository](https://github.com/wpimedia1/who-represents-me) API and public HTML both returned the corrected My Rep description and https://my-rep.app homepage. No slug change.
@@ -12,6 +12,18 @@ Current release verification in progress. See [issue ledger](REPAIR_PLAN.md) and
 
 - Corrected run: 149 Worker tests, 28 verifier/repository tests and 48 browser tests passed (225 total, no skips). Type checks and the release HTML/asset verifier passed. The final mobile stylesheet was included in Wrangler's browser rebuild. Reviewed both phone screenshots; the fixture suite intentionally simulates tile failure.
 - Local Chromium lab: 20 page/viewport samples. Initial observed LCP 180-1452 ms, navigation response start 26-261 ms; initial shift sums 0.000-0.002 rounded. Not full-session CLS, INP, Search Console or real-user measurements. Browser report contains per-route lab attachments.
+
+### Verified application and public controls
+
+- [Application commit 37c21fa](https://github.com/wpimedia1/who-represents-me/commit/37c21fab60628848c4c0a49dc9afbfd24f8d243e). [GitHub CI 48932406751](https://github.com/wpimedia1/who-represents-me/actions/runs/48932406751) and Workers Builds: my-rep 1c142f58-6753-432a-868c-397b2688a81c succeeded. Cloudflare confirmed 100% on version 5734a19b-0484-4eeb-b59e-110bcde5d3f6, built 2026-12-12T04:45:22.084Z (December 11 Eastern).
+- Git blob digest, downloaded Linux verification artifact and clean public build agreed: b8a3644d63b272b3f53db1f3f2029f43371363b664f519edbc53d350243a9d66. The application release hash covers the plan; updating this ledger changes the next tree digest. Only RELEASE_VERIFICATION.md is excluded. Compare [current manifest](https://my-rep.app/build-info.json) to its own matching CI run, not by assuming later documentation commits have identical hashes.
+- Root npm run verify passed, including Wrangler packaging 75 assets. Staged whitespace check passed. Both npm audits also passed on Linux. CI browser artifact: 48 passed, zero skipped, failures or retries.
+- Public HTML, JS, CSP hashes, link/404 behavior, schema, canonical URLs, [robots](https://my-rep.app/robots.txt), [five-URL sitemap](https://my-rep.app/sitemap.xml), llms.txt, HTTP/www and path redirects passed. The SVG/PNG icons, touch icon, social card and example map matched the source bytes. Four browser checks of all five live pages passed. Public lab LCP 248-1664 ms, response start 51-390 ms, initial shift sums 0.000-0.003 rounded. Not field data.
+- R01: 100 N US Highway 1, Fort Pierce, FL 34950 returned a road at 27.4451728, -80.3259134, no house number and ZIP 34650. Production required confirmation and returned zero people. Accepting that exact approximate point returned five people including FL-21. The named City Hall query returned an amenity at 27.4475837, -80.3258117, ZIP 34950. This is not evidence of a real wrong-district assignment.
+- R02/R04: City Hall returned five people. State Senate 29 / 12029 and U.S. House FL-21 / 1221 / M001199 passed district identity, dated polygon structure and point containment checks. Five OpenStates and five Congress.gov bills were returned; examples SB 42 and HR 10890. Unintercepted Chromium at 1440 and 390 selected the U.S. House profile, awaited its own details, verified polygon, loaded street tiles, source, rendered IDs and date labels, and passed overflow/runtime checks. Not nationwide coverage or a guarantee against later upstream changes.
+- R03: [health](https://my-rep.app/api/health) was 200 no-store with both presence flags true and provider_checks_performed false. Actual provider results above are distinct from configuration checks; successful results can use the documented cache.
+- R05: both sampled providers returned Last action dates. Record updated and Date unavailable branches were verified by local tests, not claimed as live samples. No permanent address, confirmation handle or credentials in evidence.
+- Search submission: the ten-item implementation and production review passed. No Search Console submission, property verification, indexing, real-user performance, manual-action or ranking outcome is claimed. See [search review](SEO_AUDIT.md).
 
 ## Historical December 9 Release
 

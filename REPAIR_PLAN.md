@@ -1,6 +1,6 @@
 # My Rep Audit Repair Plan
 
-Created December 9, 2026. December 11 implementation: local tests passed; public checks pending. See [release evidence](RELEASE_VERIFICATION.md) and [search review](SEO_AUDIT.md).
+Created December 9, 2026. December 11 implementation: six current findings verified. Future-term activation remains blocked until effective. See [release evidence](RELEASE_VERIFICATION.md) and [search review](SEO_AUDIT.md).
 
 ## Authority and Baseline
 
@@ -28,12 +28,14 @@ Never change a row to VERIFIED merely because code exists, a build passes, an en
 
 | ID | Priority | Finding | Current status | Local evidence | Live evidence / repair result |
 | --- | --- | --- | --- | --- | --- |
-| R01 | P2, first | Street-address downgrade or ZIP conflict proceeds without confirmation | LOCAL VERIFIED | cloudflare/location.test.ts and browser tests: precision, TTL, replay, stale state and keyboard | Bounded street/City Hall checks pending |
-| R02 | P2 | Release smokes can pass without federal coverage or valid nonempty geometry; browser checks only first profile | LOCAL VERIFIED | tests/provider-verification.test.mjs: wrong district, missing profile, empty geometry, wrong provider and empty-bill handling | Real API and unmocked browser checks pending |
-| R03 | P2, verification clarity | Health configuration flag can be mistaken for provider readiness; Congress presence not represented | LOCAL VERIFIED | cloudflare/worker.test.ts: key combinations and no-store; release verifier checks shape | Public health check pending |
-| R04 | P2, date-bound | Congressional map layer/vintage is hardcoded without transition validation | LOCAL VERIFIED | cloudflare/map-date.test.ts: interval, cache, session, changed number, metadata | Census archive verified directly; current release pending. Future term BLOCKED until effective |
-| R05 | P3 | Bill date labeled Updated despite differing action/record-update provenance | LOCAL VERIFIED | map-date, service and browser tests: action/update/absent labels and ordering | Public profile checks pending |
+| R01 | P2, first | Street-address downgrade or ZIP conflict proceeds without confirmation | VERIFIED | cloudflare/location.test.ts and browser tests: precision, TTL, replay, stale state and keyboard | Street returned 34650 vs 34950; 0 profiles before confirmation, 5 after. Named City Hall returned 34950 and FL-21. |
+| R02 | P2 | Release smokes can pass without federal coverage or valid nonempty geometry; browser checks only first profile | VERIFIED | tests/provider-verification.test.mjs: wrong district, missing profile, empty geometry, wrong provider and empty-bill handling | Real API and unmocked 1440/390 browsers passed: Senate 29, FL-21, M001199, both polygons, five bills each. |
+| R03 | P2, verification clarity | Health configuration flag can be mistaken for provider readiness; Congress presence not represented | VERIFIED | cloudflare/worker.test.ts: key combinations and no-store; release verifier checks shape | 200 no-store, both keys present, provider_checks_performed=false. Access proven separately. |
+| R04 | P2, date-bound | Congressional map layer/vintage is hardcoded without transition validation | VERIFIED | cloudflare/map-date.test.ts: interval, cache, session, changed number, metadata | Current archive and live FL-21 verified. Changed-point 19/22 comparison recorded. Future term BLOCKED until effective. |
+| R05 | P3 | Bill date labeled Updated despite differing action/record-update provenance | VERIFIED | map-date, service and browser tests: action/update/absent labels and ordering | Ten returned records used last_action. Live federal UI labels passed. Other date kinds exercised locally, not observed live. |
 | R06 | P3 | GitHub About says Streamlit and has no homepage | VERIFIED | R06 target below; no code change required | GitHub repository API returned exact requested description and homepage on December 11 |
+
+All application rows above refer to commit 37c21fab60628848c4c0a49dc9afbfd24f8d243e and Worker version 5734a19b-0484-4eeb-b59e-110bcde5d3f6. R06 is independent GitHub metadata. Full local run: 225 passing, no skips; both audits clean. See [deployment and CI evidence](RELEASE_VERIFICATION.md). The ledger follow-up changes documentation, not executable code.
 
 R02 and R03 split one audit section into independently verifiable repairs. No substantive audit finding is omitted.
 

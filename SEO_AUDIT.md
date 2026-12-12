@@ -1,6 +1,6 @@
 # My Rep Search Readiness
 
-December 11, 2026. Scope: the maintained HTTPS origin, every indexable route, the sample, errors and the lookup journey. This is a review of the application, not a Search Console submission. Use [release evidence](RELEASE_VERIFICATION.md) for measured results and the [issue ledger](REPAIR_PLAN.md) for blockers. A sitemap alone is not acceptance.
+December 11, 2026. Scope: the maintained HTTPS origin, every indexable route, the sample, errors and the lookup journey. This is a review of the application, not a Search Console submission. Use [release evidence](RELEASE_VERIFICATION.md) for measured results and the [issue ledger](REPAIR_PLAN.md) for blockers. A sitemap alone is not acceptance. On application commit 37c21fa the ten items below passed the relevant automated, visual and production checks. The detailed results distinguish fixture-only cases from live evidence.
 
 ## Findings and priorities
 
@@ -39,7 +39,7 @@ Verify HTTP/www, trailing slash, index and HTML aliases reach the intended canon
 
 ## Performance and limits
 
-Check 1440/768/390/320 widths, heading order, visible controls, overflow and local fonts. Entry code is separate from Leaflet and the demo; do not load example portraits on the lookup route. The preview is dimensioned and high priority. Record lab navigation/paint and movement separately from field metrics. The sum of initial observed shifts is not a full-session CLS measurement. Check [Google's Core Web Vitals guidance](https://developers.google.com/search/docs/appearance/core-web-vitals) against actual field data when available: LCP <= 2.5 s, INP <= 200 ms, CLS <= 0.1 at the 75th percentile. A local browser run cannot certify those values.
+Verified at 1440/768/390/320 widths, heading order, visible controls, overflow and local fonts. Entry code is separate from Leaflet and the demo; do not load example portraits on the lookup route. The preview is dimensioned and high priority. The initial footer link width and incorrect intrinsic preview width were corrected. Local and production five-page browser checks passed at all four widths. Live initial LCP samples ranged from 248 to 1664 ms, with shift sums at most 0.003 rounded. Record lab navigation/paint and movement separately from field metrics. The sum of initial observed shifts is not a full-session CLS measurement. Check [Google's Core Web Vitals guidance](https://developers.google.com/search/docs/appearance/core-web-vitals) against actual field data when available: LCP <= 2.5 s, INP <= 200 ms, CLS <= 0.1 at the 75th percentile. A local browser run cannot certify those values.
 
 ## Search Console
 
