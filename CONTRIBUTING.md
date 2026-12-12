@@ -17,7 +17,9 @@ The default tests require no credentials. Provider-response fixtures are limited
 
 To test a deployed origin without changing it, set BASE_URL to that origin and run `npm run test:browser`. Those browser tests intercept lookup/details in the test browser only; they do not prove real credentials. `npm run test:providers -- https://your-origin` separately tests actual provider calls after you set your keys. Never paste keys or searched private addresses into issues or test artifacts.
 
-`npm run test:live-browser -- https://your-origin` is a separate opt-in headless desktop/mobile check with no response interception. It submits a loosely formatted public city query and requires real representatives, bills, and a district polygon. It records the public build manifest and screenshots under ignored `output/`. Run it only against an origin you operate with configured providers; it consumes provider quota and is not part of credential-free CI.
+`npm run test:live-browser -- https://your-origin` is an opt-in desktop/mobile check with no interception. It submits the public Fort Pierce City Hall control, checks Florida Senate 29, selects U.S. House FL-21, and checks the matching response, polygon, displayed provider and bill state. A successful empty list is distinct from a skipped/failed provider. Only run on an origin you operate; it consumes quota. The build manifest, results and screenshots go under ignored `output/`.
+
+Review [map rollover and control evidence](DEPLOYMENT.md) before changing controls. Keep synthetic boundary, expired/replayed token, wrong-provider and malformed-geometry regressions in normal CI. The independent smoke control must not simply derive expectations from the response being checked.
 
 Keep the exact product name My Rep across UI, page metadata, structured data, social assets, README, and current notes. Keep real GitHub repository links intact. Do not use fabricated records, similar-name federal matching, or infer statewide representation from absent district data. The supported demo is explicitly labeled and never a live-data fallback.
 

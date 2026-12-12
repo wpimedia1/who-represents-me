@@ -7,11 +7,12 @@ const people = [
   { id: 'test-senate', name: 'Test State Senator', role: 'Senator', chamber: 'senate', district: '1', federal: false },
   { id: 'test-house', name: 'Test State Representative', role: 'Representative', chamber: 'house', district: '', federal: false },
   { id: 'test-federal', name: 'Test US Senator', role: 'Senator', chamber: 'federal-senate', district: '', federal: true },
+  { id: 'test-congress', name: 'Test US Representative', role: 'Representative', chamber: 'congress', district: 'MI-13', federal: true },
 ].map(p => ({ ...p, jurisdiction: 'Michigan', party: 'Not listed', image: null, website: 'https://example.org/office', offices: [{ name: 'District office', address: 'Test office address', phone: '555-0100', email: 'office@example.org' }] }));
 const location = { name: 'Detroit, MI', lat: 42.3314, lng: -83.0458, approximate: true };
 const billTitle = 'Public infrastructure and community services legislation '.repeat(5) + '<img src=x onerror="window.injected=true">';
 const details = id => ({
-  bills: [{ id: `${id}-bill`, identifier: id === 'test-senate' ? 'SB 1' : 'HB 2', title: billTitle, status: 'In committee', date: '2026-12-07', url: 'https://example.org/bill' }],
+  bills: [{ id: `${id}-bill`, identifier: id === 'test-senate' ? 'SB 1' : 'HB 2', title: billTitle, status: 'In committee', date: '2026-12-07', date_kind: 'last_action', url: 'https://example.org/bill' }],
   bill_error: null, boundary_error: null,
   boundary: { geometry: districts.locations[0].districts.senate, vintage: '2024 state legislative districts', source: 'https://tigerweb.geo.census.gov/', message: null },
 });
@@ -116,6 +117,47 @@ test('provider failure recovers and empty results are explicit', async ({ page }
   await search(page); await expect(page.getByText('No representatives returned for this location. Try a full address.')).toBeVisible();
 });
 
+test('uncertain address requires a keyboard-confirmed candidate before any representative appears', async ({ page }) => {
+  await mockSuccess(page); await page.unroute('**/api/lookup'); let calls = 0;
+  await page.route('**/api/lookup', async route => {
+    calls++; const body = route.request().postDataJSON();
+    await route.fulfill({ json: body.confirmation_token ? { location, people, confirmed_approximate: true } : { requires_confirmation: true, confirmation_token: 'test-candidate', entered: body.query, location: { ...location, name: 'US Highway 1, ZIP 34650' }, reasons: ['The ZIP differs from the ZIP entered.'], people: [] } });
+  });
+  await page.goto('/'); await page.locator('#location').fill('100 N US Highway 1, Fort Pierce, FL 34950');
+  await page.getByRole('button', { name: 'Find representatives', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Confirm resolved location' })).toBeVisible();
+  await expect(page.locator('.person-row')).toHaveCount(0); expect(calls).toBe(1);
+  const confirm = page.getByRole('button', { name: 'Use this approximate location', exact: true });
+  await confirm.focus(); await page.keyboard.press('Enter');
+  await expect(page.locator('#profile-name')).toHaveText(people[0].name); expect(calls).toBe(2);
+  await expect(page.getByText(/approximate point you confirmed/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('editing or refreshing a confirmation does not reuse a stale candidate', async ({ page }) => {
+  await page.route('**/api/lookup', route => route.fulfill({ json: { requires_confirmation: true, confirmation_token: 'test', entered: route.request().postDataJSON().query, location, reasons: ['Uncertain address'], people: [] } }));
+  await page.goto('/'); await search(page);
+  await expect(page.getByRole('button', { name: 'Use this approximate location' })).toBeVisible();
+  await page.locator('#location').fill('New search');
+  await expect(page.getByRole('button', { name: 'Use this approximate location' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Find representatives', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Use this approximate location' })).toBeVisible();
+  await page.reload(); await expect(page.locator('#location')).toHaveValue('');
+  await expect(page.locator('.person-row')).toHaveCount(0); await expect(page.getByRole('button', { name: 'Use this approximate location' })).toHaveCount(0);
+});
+
+test('bill dates distinguish action, record update and unavailable provenance', async ({ page }) => {
+  await mockSuccess(page); await page.unroute('**/api/details');
+  await page.route('**/api/details', route => route.fulfill({ json: { ...details('test-senate'), bills: ['last_action','record_updated','unavailable'].map((kind, i) => ({ ...details('test-senate').bills[0], id: `dated-${i}`, date_kind: kind, date: kind === 'unavailable' ? null : '2026-12-07' })) } }));
+  await page.goto('/'); await search(page);
+  await expect(page.locator('td.date').nth(0)).toContainText('Last action');
+  for (const cell of await page.locator('td.date').all()) await expect(cell).toBeVisible();
+  await expect(page.locator('td.date').nth(1)).toContainText('Record updated');
+  await expect(page.locator('td.date').nth(2)).toHaveText('Date unavailable');
+  await page.locator('.bill-link').nth(1).click();
+  await expect(page.getByRole('dialog')).toContainText('Record updated: 2026-12-07');
+});
+
 test('late details cannot overwrite the newly selected profile', async ({ page }) => {
   await mockSuccess(page); await page.unroute('**/api/details');
   await page.route('**/api/details', async route => {
@@ -125,8 +167,9 @@ test('late details cannot overwrite the newly selected profile', async ({ page }
   });
   await page.goto('/'); await search(page);
   await expect(page.locator('#profile-name')).toHaveText(people[0].name);
-  await page.locator('.person-row').nth(1).click();
-  await expect(page.locator('#profile-name')).toHaveText(people[1].name);
+  await page.locator('.person-row').filter({ hasText: people[3].name }).click();
+  await expect(page.locator('#profile-name')).toHaveText(people[3].name);
+  await expect(page.locator('.data-footer')).toContainText('Source: Congress.gov');
   await expect(page.locator('.bill-link')).toHaveText('HB 2');
   await page.waitForTimeout(900);
   await expect(page.locator('.bill-link')).toHaveText('HB 2');

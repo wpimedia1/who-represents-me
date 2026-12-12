@@ -1,6 +1,21 @@
 # My Rep Release Verification
 
-Verified December 9, 2026. This report supersedes the earlier fixture-only release claims. It distinguishes source tests, public deployment behavior, real provider access, and controls that could not be inspected.
+## December 11, 2026 Repair Pass
+
+Current release verification in progress. See [issue ledger](REPAIR_PLAN.md) and [search review](SEO_AUDIT.md). The December 9 results below belong to the previous release, not the new code.
+
+- Baseline 536aa1b, Cloudflare connected build 481d9e7e-62d0-436b-8680-fdca73074812, active version e9171357-d58a-4aa5-ab0b-2b18e4bfca5b before publication. Restore branch codex/pre-audit-repairs-2026-12-11.
+- R06: the [repository](https://github.com/wpimedia1/who-represents-me) API and public HTML both returned the corrected My Rep description and https://my-rep.app homepage. No slug change.
+- Cloudflare subdomain settings: enabled=false, previews_enabled=false. Custom domains exactly my-rep.app and www.my-rep.app. One DNS inventory page, no wildcard names. The literal wildcard and a test hostname did not resolve. Worker and sampled preview returned 404. Zone Worker routes and build history returned 403; connected build evidence comes from GitHub checks. No secret values inspected or uploaded.
+- Direct Census validation: [control points and rollover](DEPLOYMENT.md). The four archived polygons contained the Fort Pierce public point. The 120th-Congress map is not enabled early. Incoming-term production validation remains blocked until effective.
+- First local run: all 44 workspace cases passed; four new SEO tests flagged the same 32.4px footer target. Fixed the target to 44px and corrected the Detroit preview's declared width from 1018 to the actual 860px before rerunning. Both dependency audits found zero known vulnerabilities.
+
+- Corrected run: 149 Worker tests, 28 verifier/repository tests and 48 browser tests passed (225 total, no skips). Type checks and the release HTML/asset verifier passed. The final mobile stylesheet was included in Wrangler's browser rebuild. Reviewed both phone screenshots; the fixture suite intentionally simulates tile failure.
+- Local Chromium lab: 20 page/viewport samples. Initial observed LCP 180-1452 ms, navigation response start 26-261 ms; initial shift sums 0.000-0.002 rounded. Not full-session CLS, INP, Search Console or real-user measurements. Browser report contains per-route lab attachments.
+
+## Historical December 9 Release
+
+Verified December 9, 2026. This historical report distinguishes source tests, public deployment behavior, real provider access, and controls that could not be inspected.
 
 ## Published Release and Provenance
 

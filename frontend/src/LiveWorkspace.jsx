@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import maps from '../../shared/map-sources.json';
 import {
   Landmark,
   MapPin,
@@ -68,6 +69,7 @@ const chamber = (p) =>
     "federal-senate": "U.S. Senate",
   })[p.chamber] || p.role;
 const date = (value) => (value ? String(value).slice(0, 10) : "Not listed");
+const billDateLabel = bill => bill.date_kind === 'last_action' ? 'Last action' : bill.date_kind === 'record_updated' ? 'Record updated' : 'Date unavailable';
 const emailUrl = (value) =>
   /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(value)
     ? `mailto:${encodeURIComponent(value)}`
@@ -86,6 +88,8 @@ export default function LiveWorkspace() {
     [loadingDetails, setLoadingDetails] = useState(false),
     [retry, setRetry] = useState(0);
   const [modal, setModal] = useState(null);
+  const [confirmation, setConfirmation] = useState(null);
+  const searchVersion = useRef(0);
   const lookupController = useRef(null),
     detailController = useRef(null),
     pending = useRef(false),
@@ -130,7 +134,13 @@ export default function LiveWorkspace() {
   useEffect(() => {
     if (modal) dialog.current?.showModal();
   }, [modal]);
-  async function search(event) {
+  function editQuery(value) {
+    searchVersion.current++;
+    lookupController.current?.abort(); detailController.current?.abort();
+    pending.current = false; setBusy(false); setConfirmation(null); setError('');
+    setData(null); setSelected(null); setDetails(null); setQuery(value);
+  }
+  async function search(event, confirmationToken) {
     event.preventDefault();
     if (pending.current) return;
     if (query.trim().length < 2) {
@@ -138,7 +148,9 @@ export default function LiveWorkspace() {
       return;
     }
     pending.current = true;
+    const version = ++searchVersion.current;
     setBusy(true);
+    setConfirmation(null);
     setError("");
     detailController.current?.abort();
     setData(null);
@@ -152,12 +164,14 @@ export default function LiveWorkspace() {
     try {
       const result = await api(
         "/api/lookup",
-        { query: query.trim() },
+        { query: query.trim(), ...(confirmationToken ? { confirmation_token: confirmationToken } : {}) },
         controller.signal,
       );
-      setData(result);
-      setSelected(result.people[0]?.id || null);
+      if (version !== searchVersion.current) return;
+      if (result.requires_confirmation) setConfirmation(result);
+      else { setData(result); setSelected(result.people[0]?.id || null); }
     } catch (err) {
+      if (version !== searchVersion.current) return;
       setError(
         err.name === "AbortError"
           ? "The search took too long. Please try again."
@@ -165,8 +179,7 @@ export default function LiveWorkspace() {
       );
     } finally {
       clearTimeout(timer);
-      pending.current = false;
-      setBusy(false);
+      if (version === searchVersion.current) { pending.current = false; setBusy(false); }
     }
   }
   function close() {
@@ -199,7 +212,7 @@ export default function LiveWorkspace() {
               Find your
               <br className="desktop-break" /> representatives.
             </h1>
-            <p className="subtle">Your district. Your officials. Your voice.</p>
+            <p className="subtle">Look up U.S. and state legislators by location.</p>
             <form onSubmit={search}>
               <label htmlFor="location">Address or city, state</label>
               <div className="search-input">
@@ -207,7 +220,7 @@ export default function LiveWorkspace() {
                 <input
                   id="location"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => editQuery(e.target.value)}
                   maxLength={200}
                   placeholder="e.g. Detroit, MI"
                   autoComplete="street-address"
@@ -216,7 +229,7 @@ export default function LiveWorkspace() {
                 <button
                   type="button"
                   aria-label="Clear location"
-                  onClick={() => setQuery("")}
+                  onClick={() => editQuery("")}
                 >
                   <X size={16} />
                 </button>
@@ -228,12 +241,23 @@ export default function LiveWorkspace() {
             </form>
             <p className="search-help" id="search-help">
               City and state or ZIP code works too. No special formatting needed.
-              A street address gives the most precise district match.
+              Area centers are approximate. Check the returned address before relying on a district.
             </p>
             {error && (
               <p className="input-error" role="alert">
                 {error}
               </p>
+            )}
+            {confirmation && (
+              <section className="location-confirmation" aria-label="Confirm resolved location" aria-live="polite">
+                <h2>Check this location first</h2>
+                <p><strong>You entered:</strong> {confirmation.entered}</p>
+                <p><strong>We found:</strong> {confirmation.location.name}</p>
+                <ul>{confirmation.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
+                <p>No representatives have been selected. Continuing uses this approximate point, not a verified residential address.</p>
+                <button type="button" className="primary" disabled={busy} onClick={event => search(event, confirmation.confirmation_token)}>Use this approximate location</button>
+                <button type="button" onClick={() => { editQuery(query); document.getElementById('location')?.focus(); }}>Edit search</button>
+              </section>
             )}
           </div>
           <div className="list-heading">
@@ -300,7 +324,8 @@ export default function LiveWorkspace() {
               <div className="welcome-map">
                 <img
                   src="/assets/district-preview.png"
-                  width="1018"
+                  fetchPriority="high"
+                  width="860"
                   height="344"
                   alt="Example of a highlighted Detroit district on a street map"
                 />
@@ -321,8 +346,7 @@ export default function LiveWorkspace() {
               {data.location.approximate && (
                 <p className="location-notice">
                   <Info size={15} />
-                  This is an approximate location. Use a street address to
-                  refine the district match.
+                  {data.confirmed_approximate ? 'These representatives match the approximate point you confirmed, not a verified residential address.' : 'This is an approximate area center. It may not match your residential district.'}
                 </p>
               )}
               {person && (
@@ -458,7 +482,7 @@ export default function LiveWorkspace() {
                             <tr>
                               <th>Bill</th>
                               <th>Title</th>
-                              <th>Updated</th>
+                              <th>Date</th>
                               <th>Latest action</th>
                               <th>
                                 <span className="sr-only">Details</span>
@@ -488,7 +512,7 @@ export default function LiveWorkspace() {
                                     {bill.title}
                                   </button>
                                 </td>
-                                <td className="date">{date(bill.date)}</td>
+                                <td className="date"><span>{billDateLabel(bill)}</span>{bill.date && <time dateTime={bill.date}>{date(bill.date)}</time>}</td>
                                 <td>
                                   <span className="status live-status">
                                     {bill.status}
@@ -562,7 +586,7 @@ export default function LiveWorkspace() {
           {modal.type === "bill" ? (
             <>
               <p>
-                {modal.bill.identifier} · {date(modal.bill.date)}
+                {modal.bill.identifier} · {billDateLabel(modal.bill)}{modal.bill.date ? `: ${date(modal.bill.date)}` : ''}
               </p>
               <p>{modal.bill.status}</p>
               {modal.bill.url ? (
@@ -605,8 +629,7 @@ export default function LiveWorkspace() {
                 boundary.
               </p>
               <p>
-                The current configured snapshot is BAS 2026: 2024 state
-                legislative districts and the 119th Congress. Redistricting and
+                The configured archive uses {maps.senate.vintage} and {maps.congress.vintage}. Redistricting and
                 elections can change boundaries. Confirm election districts with
                 your state election office.
               </p>

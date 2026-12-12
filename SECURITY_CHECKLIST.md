@@ -23,6 +23,9 @@ This is the release/operations checklist for the single Cloudflare Workers appli
 
 ## State and Capacity
 
+- Reject missing, altered, expired and replayed confirmation codes. Confirm before sending uncertain matches to OpenStates. Bind the single use to the normalized query and server point, not coordinates supplied with the confirmation. Maximum 128 pending entries, five minutes, memory only; eviction requires a new search. Do not log tokens or request bodies.
+- Treat health booleans as presence only. Check each provider separately and require matching identities, map vintage, district geometry and bill provenance.
+
 - Test duplicate-submit lock, refresh mid-request, stale-detail cancellation, slow/failed providers, partial failures and explicit retry.
 - Test actual data-heavy forms/profiles/bills at desktop, tablet and 320/390 mobile widths; maintain accessible labels, alt text and visible loading states.
 - Shared Durable Object cap: 40 accepted API requests/minute. Geocoder pacing: at least 1.05 seconds and no concurrent upstream geocodes. Timestamps survive object eviction; addresses are not persisted to its database.

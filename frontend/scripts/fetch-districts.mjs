@@ -8,6 +8,11 @@ const locations = [
   { id: "lansing", name: "Lansing, MI", lat: 42.7325, lng: -84.5555 },
   { id: "ann-arbor", name: "Ann Arbor, MI", lat: 42.2808, lng: -83.743 },
 ];
+// A mutable Census service cannot be used to silently replace the dated sample.
+for (const [layer, name] of [[4, "119th Congressional Districts"], [5, "2024 State Legislative Districts - Upper"], [6, "2024 State Legislative Districts - Lower"]]) {
+  const metadata = await (await fetch(`${root}/${layer}?f=json`, { signal: AbortSignal.timeout(15000) })).json();
+  if (metadata.name !== name) throw new Error("Historical Census layers changed. Preserve the checked-in sample until its data and labels are reviewed together.");
+}
 await mkdir(new URL("../public/data/", import.meta.url), { recursive: true });
 for (const location of locations) {
   location.districts = {};
@@ -43,7 +48,7 @@ await writeFile(
   JSON.stringify({
     source: root,
     vintage: "BAS 2026: 119th Congress / 2024 state districts",
-    retrieved: "2026-12-06",
+    retrieved: new Date().toISOString().slice(0, 10),
     locations,
   }),
 );

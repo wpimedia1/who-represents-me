@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { SELF, env, runInDurableObject, reset } from 'cloudflare:test';
 import { CivicService } from './service';
+import maps from '../shared/map-sources.json';
 
 afterEach(async () => { await reset(); });
 it('runs lookup and state/federal details through the Worker with mocked upstream HTTP', async () => {
@@ -21,7 +22,11 @@ it('runs lookup and state/federal details through the Worker with mocked upstrea
         expect(url.searchParams.get('api_key')).toBe('test-congress');
         return Response.json({ sponsoredLegislation: [{ congress: 119, type: 'S', number: '10', title: 'Federal bill' }] });
       }
-      if (url.hostname === 'tigerweb.geo.census.gov') return Response.json({ features: [{ type: 'Feature', properties: { BASENAME: '1' }, geometry: { type: 'Polygon', coordinates: [[[-84,42],[-83,42],[-83,43],[-84,42]]] } }] });
+      if (url.hostname === 'tigerweb.geo.census.gov') {
+        const map = Object.values(maps).find(v => typeof v === 'object' && v.url === url.origin + url.pathname);
+        if (map && typeof map === 'object') return Response.json({ name: map.name, geometryType: 'esriGeometryPolygon' });
+        return Response.json({ features: [{ type: 'Feature', properties: { BASENAME: '1' }, geometry: { type: 'Polygon', coordinates: [[[-84,42],[-83,42],[-83,43],[-84,42]]] } }] });
+      }
       throw new Error('Unexpected upstream');
     };
     instance.service = new CivicService({ OPEN_API_KEY: 'test-open', CONGRESS_API_KEY: 'test-congress' }, () => instance.reserveGeocode(), fetcher);

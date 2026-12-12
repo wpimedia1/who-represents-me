@@ -1,3 +1,7 @@
+import { assessLocation, type ResolvedLocation } from './location';
+import maps from '../shared/map-sources.json';
+import { validGeometry } from '../shared/geography.mjs';
+export { validGeometry } from '../shared/geography.mjs';
 export interface Keys { OPEN_API_KEY?: string; CONGRESS_API_KEY?: string; GEOCODER_URL?: string; SITE_URL?: string }
 type RecordData = Record<string, any>;
 export class ServiceError extends Error {
@@ -49,14 +53,18 @@ export function normalizePerson(p: RecordData): Person {
   };
 }
 const OS = 'https://v3.openstates.org';
-const TIGER = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb';
 const canonical = (value: unknown) => text(value).trim().toLowerCase().replace(/^[a-z]{2}-/, '').replace(/^0+(?=\d)/, '');
-export function validGeometry(value: unknown): boolean {
-  if (!object(value) || !['Polygon', 'MultiPolygon'].includes(value.type) || !Array.isArray(value.coordinates)) return false;
-  const polygons = value.type === 'Polygon' ? [value.coordinates] : value.coordinates;
-  return polygons.length > 0 && polygons.every((poly: unknown) => Array.isArray(poly) && poly.length > 0 && poly.every((ring: unknown) => Array.isArray(ring) && ring.length >= 4 && ring.every((point: unknown) => Array.isArray(point) && point.length >= 2 && typeof point[0] === 'number' && typeof point[1] === 'number' && Number.isFinite(point[0]) && Number.isFinite(point[1]) && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90)));
+export function billDate(action: unknown, updated?: unknown) {
+  const valid = (value: unknown) => {
+    const day = text(value).match(/^\d{4}-\d{2}-\d{2}(?=$|T)/)?.[0];
+    if (!day || !Number.isFinite(Date.parse(text(value)))) return null;
+    const parsed = new Date(day); return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day ? day : null;
+  };
+  const actionDate = valid(action), updateDate = valid(updated);
+  return { date: actionDate || updateDate, date_kind: actionDate ? 'last_action' : updateDate ? 'record_updated' : 'unavailable' };
 }
 export class CivicService {
+  private confirmations = new Map<string, { query: string; location: ResolvedLocation; expires: number }>();
   private cache = new Map<string, { expires: number; value: any; bytes: number }>();
   private cacheBytes = 0;
   private removeCached(id: string) {
@@ -64,16 +72,16 @@ export class CivicService {
     if (entry) { this.cacheBytes -= entry.bytes; this.cache.delete(id); }
   }
   // Native Worker fetch requires its global receiver, unlike injected test functions.
-  constructor(private keys: Keys, private reserveGeocode: () => Promise<() => void>, private fetcher: typeof fetch = globalThis.fetch.bind(globalThis)) {}
+  constructor(private keys: Keys, private reserveGeocode: () => Promise<() => void>, private fetcher: typeof fetch = globalThis.fetch.bind(globalThis), private now: () => number = Date.now) {}
   async cached<T>(key: unknown[], ttl: number, loader: () => Promise<T>): Promise<T> {
-    const id = JSON.stringify(key), entry = this.cache.get(id), now = Date.now();
+    const id = JSON.stringify(key), entry = this.cache.get(id), now = this.now();
     for (const [k, v] of this.cache) if (v.expires <= now) this.removeCached(k);
     if (entry && entry.expires > now) { this.cache.delete(id); this.cache.set(id, entry); return entry.value; }
     const value = await loader();
     const bytes = new TextEncoder().encode(id + JSON.stringify(value)).byteLength;
     this.removeCached(id);
     if (bytes <= 8 * 1024 * 1024) {
-      this.cache.set(id, { expires: Date.now() + ttl * 1000, value, bytes });
+      this.cache.set(id, { expires: this.now() + ttl * 1000, value, bytes });
       this.cacheBytes += bytes;
       while (this.cache.size > 256 || this.cacheBytes > 8 * 1024 * 1024) this.removeCached(this.cache.keys().next().value!);
     }
@@ -120,7 +128,11 @@ export class CivicService {
         if (!data.length) throw new ServiceError('No U.S. location found. Try the city and state or a 5-digit ZIP code; exact street formatting is not required.', 404);
         if (!object(data[0])) throw new ServiceError('Location search returned an invalid response.');
         const [lat, lng] = coordinates(data[0].lat, data[0].lon);
-        return { name: text(data[0].display_name) || query, lat, lng, approximate: !['house', 'building', 'amenity'].includes(data[0].addresstype) };
+        const address = object(data[0].address) ? data[0].address : {};
+        const feature_type = text(data[0].addresstype).slice(0, 64), house_number = text(address.house_number).slice(0, 32), postcode = text(address.postcode).slice(0, 32);
+        const name = text(data[0].display_name).trim().slice(0, 1000);
+        if (!name) throw new ServiceError('Location search returned an unnamed point. Try a city and state or a ZIP code.');
+        return { name, lat, lng, feature_type, house_number, postcode, approximate: !['house', 'building', 'amenity'].includes(feature_type) || !house_number };
       } finally { release(); }
     });
   }
@@ -135,15 +147,18 @@ export class CivicService {
   }
   async boundary(person: Person, lat: number, lng: number) {
     const state = person.chamber === 'federal-senate';
-    const layer = ({ senate: 5, house: 6, congress: 4 } as Record<string, number>)[person.chamber];
-    if (!state && layer === undefined) return { geometry: null, message: 'A matching district boundary is not available for this office.' };
-    return this.cached(['boundary', person.chamber, person.district, lat, lng], 86400, async () => {
-      const source = state ? `${TIGER}/State_County/MapServer/0` : `${TIGER}/Legislative/MapServer/${layer}`;
-      const data = await this.get('Census district map', `${source}/query`, { f: 'geojson', geometry: `${lng},${lat}`, geometryType: 'esriGeometryPoint', inSR: 4326, spatialRel: 'esriSpatialRelIntersects', outFields: state ? 'NAME,GEOID' : 'NAME,BASENAME,GEOID', outSR: 4326, returnGeometry: 'true', maxAllowableOffset: state ? 0.001 : 0.0001 });
+    const config = maps[person.chamber as 'congress' | 'senate' | 'house' | 'federal-senate'];
+    if (!config) return { geometry: null, message: 'A matching district boundary is not available for this office.' };
+    if (person.chamber === 'congress' && (this.now() < Date.parse(maps.congress.validFrom) || this.now() >= Date.parse(maps.congress.validUntil))) return { geometry: null, message: 'Congressional map verification is required for this term. No outdated boundary is shown.' };
+    const metadata = await this.cached(['map-metadata', maps.revision, config.url], 300, () => this.get('Census map metadata', config.url, { f: 'json' }));
+    if (!object(metadata) || metadata.name !== config.name || metadata.geometryType !== 'esriGeometryPolygon') throw new ServiceError('Census map metadata changed. No unverified boundary is shown.');
+    return this.cached(['boundary', maps.revision, config.url, config.vintage, person.chamber, person.district, lat, lng], 86400, async () => {
+      const source = config.url;
+      const data = await this.get('Census district map', `${source}/query`, { f: 'geojson', geometry: `${lng},${lat}`, geometryType: 'esriGeometryPoint', inSR: 4326, spatialRel: 'esriSpatialRelIntersects', outFields: state ? 'NAME,GEOID' : person.chamber === 'congress' ? 'NAME,BASENAME,GEOID,CDSESSN' : 'NAME,BASENAME,GEOID', outSR: 4326, returnGeometry: 'true', maxAllowableOffset: state ? 0.001 : 0.0001 });
       if (!object(data) || data.error || !Array.isArray(data.features)) throw new ServiceError('Census returned an invalid district boundary.');
-      const features = items(data.features).filter(f => validGeometry(f.geometry) && (state || (canonical(person.district) && canonical(f.properties?.BASENAME) === canonical(person.district))));
+      const features = items(data.features).filter(f => validGeometry(f.geometry) && (state || (canonical(person.district) && canonical(f.properties?.BASENAME) === canonical(person.district))) && (person.chamber !== 'congress' || text(f.properties?.CDSESSN) === maps.congress.session));
       if (!features.length) return { geometry: null, message: 'Census and representative district records do not match or lack valid geometry. No boundary is shown.' };
-      return { geometry: { type: 'FeatureCollection', features }, vintage: state ? '2026 state boundaries' : layer === 4 ? '119th Congress' : '2024 state legislative districts', source, message: null };
+      return { geometry: { type: 'FeatureCollection', features }, vintage: config.vintage, source, configuration: maps.revision, message: null };
     });
   }
   async bills(person: Person) {
@@ -157,19 +172,37 @@ export class CivicService {
         const routes: Record<string, string> = { hr: 'house-bill', s: 'senate-bill', hjres: 'house-joint-resolution', sjres: 'senate-joint-resolution', hres: 'house-resolution', sres: 'senate-resolution', hconres: 'house-concurrent-resolution', sconres: 'senate-concurrent-resolution' };
         return data.sponsoredLegislation.slice(0, 5).map((b: RecordData) => {
           const kind = text(b.type).toLowerCase(), congress = text(b.congress), number = text(b.number), action = object(b.latestAction) ? b.latestAction : {};
-          return { id: `${congress}-${kind}-${number}`, identifier: `${kind.toUpperCase()} ${number}`, title: text(b.title) || text(b.latestTitle) || 'Title unavailable', date: text(action.actionDate) || null, status: text(action.text) || 'Status not listed', url: routes[kind] && /^\d+$/.test(congress) && /^\d+$/.test(number) ? `https://www.congress.gov/bill/${congress}th-congress/${routes[kind]}/${number}` : null };
+          return { id: `${congress}-${kind}-${number}`, identifier: `${kind.toUpperCase()} ${number}`, title: text(b.title) || text(b.latestTitle) || 'Title unavailable', ...billDate(action.actionDate), status: text(action.text) || 'Status not listed', url: routes[kind] && /^\d+$/.test(congress) && /^\d+$/.test(number) ? `https://www.congress.gov/bill/${congress}th-congress/${routes[kind]}/${number}` : null };
         });
       }
       const data = await this.get('OpenStates bills', `${OS}/bills`, { sponsor: person.id, jurisdiction: person.jurisdiction_id, sort: 'updated_desc', per_page: 5 }, { 'X-Api-Key': this.keys.OPEN_API_KEY || '' });
       if (!object(data) || !Array.isArray(data.results) || !data.results.every(object)) throw new ServiceError('OpenStates returned an invalid bill list.');
-      return data.results.slice(0, 5).map((b: RecordData) => ({ id: text(b.id), identifier: text(b.identifier) || 'Bill', title: text(b.title) || 'Title unavailable', date: text(b.latest_action_date) || text(b.updated_at) || null, status: text(b.latest_action_description) || 'Status not listed', url: safeUrl(b.openstates_url) }));
+      return data.results.slice(0, 5).map((b: RecordData) => ({ id: text(b.id), identifier: text(b.identifier) || 'Bill', title: text(b.title) || 'Title unavailable', ...billDate(b.latest_action_date, b.updated_at), status: text(b.latest_action_description) || 'Status not listed', url: safeUrl(b.openstates_url) }));
     });
   }
   async lookup(data: RecordData) {
     const query = normalizeLocation(data.query);
     if (!this.keys.OPEN_API_KEY) throw new ServiceError('Representative lookup is not configured. The site operator must add the OpenStates API key.', 503);
-    const location = await this.geocode(query);
-    return { location, people: await this.people(location.lat, location.lng), coverage: 'OpenStates covers state legislators. Federal records appear only when supplied by the provider.' };
+    for (const [token, entry] of this.confirmations) if (entry.expires <= this.now()) this.confirmations.delete(token);
+    let location: ResolvedLocation;
+    if (data.confirmation_token !== undefined) {
+      const token = text(data.confirmation_token), entry = this.confirmations.get(token);
+      if (!entry) throw new ServiceError('This location confirmation expired or was already used. Search again.', 410);
+      if (entry.query !== query) throw new ServiceError('The search changed. Search again before confirming a location.', 409);
+      this.confirmations.delete(token);
+      location = { ...entry.location, approximate: true };
+    } else {
+      location = await this.geocode(query);
+      const assessment = assessLocation(query, location);
+      if (assessment.intent === 'zip' || assessment.intent === 'area') location = { ...location, approximate: true };
+      if (assessment.requiresConfirmation) {
+        const token = crypto.randomUUID();
+        this.confirmations.set(token, { query, location, expires: this.now() + 300000 });
+        while (this.confirmations.size > 128) this.confirmations.delete(this.confirmations.keys().next().value!);
+        return { requires_confirmation: true, confirmation_token: token, entered: query, location, reasons: assessment.reasons, people: [] };
+      }
+    }
+    return { requires_confirmation: false, confirmed_approximate: data.confirmation_token !== undefined, location, people: await this.people(location.lat, location.lng), coverage: 'OpenStates covers state legislators. Federal records appear only when supplied by the provider.' };
   }
   async details(data: RecordData) {
     const [lat, lng] = coordinates(data.lat, data.lng);
@@ -177,6 +210,6 @@ export class CivicService {
     if (!person) throw new ServiceError('This representative is not in the location results. Search again.', 404);
     const result = async (fn: () => Promise<unknown>) => { try { return [await fn(), null] as const; } catch (e) { if (e instanceof ServiceError) return [null, e.message] as const; throw e; } };
     const [[bills, bill_error], [boundary, boundary_error]] = await Promise.all([result(() => this.bills(person)), result(() => this.boundary(person, lat, lng))]);
-    return { bills, bill_error, boundary, boundary_error };
+    return { person_id: person.id, bills, bill_error, bill_provider: person.federal ? 'Congress.gov' : 'OpenStates', bills_fetched: bill_error === null, boundary, boundary_error };
   }
 }

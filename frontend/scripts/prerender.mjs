@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { render } from '../dist/prerender/entry-server.js';
-import { pages, updated } from '../src/pages.mjs';
+import { pages } from '../src/pages.mjs';
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const config = JSON.parse(await readFile(path.join(root, 'wrangler.jsonc'), 'utf8'));
 const site = config.vars.SITE_URL;
@@ -18,7 +18,7 @@ const escape = s => String(s).replaceAll('&', '&amp;').replaceAll('"', '&quot;')
 const hashes = [];
 for (const page of pages) {
   const canonical = new URL(page.path, site).href;
-  const schema = JSON.stringify({ '@context': 'https://schema.org', '@type': page.path === '/' ? 'WebSite' : 'WebPage', name: page.path === '/' ? 'My Rep' : page.title, description: page.description, url: canonical, inLanguage: 'en-US', dateModified: updated, ...(page.path !== '/' ? { isPartOf: { '@type': 'WebSite', name: 'My Rep', url: site } } : {}) }).replaceAll('<', '\\u003c');
+  const schema = JSON.stringify({ '@context': 'https://schema.org', '@type': page.path === '/' ? 'WebSite' : 'WebPage', name: page.path === '/' ? 'My Rep' : page.title, description: page.description, url: canonical, inLanguage: 'en-US', dateModified: page.updated, ...(page.path !== '/' ? { isPartOf: { '@type': 'WebSite', name: 'My Rep', url: site } } : {}) }).replaceAll('<', '\\u003c');
   hashes.push(`'sha256-${createHash('sha256').update(schema).digest('base64')}'`);
   const metadata = `<title>${escape(page.title)}</title>\n<meta name="description" content="${escape(page.description)}">\n<link rel="canonical" href="${canonical}">\n<meta name="robots" content="${page.noindex || !production ? 'noindex, follow' : 'index, follow'}">\n<meta property="og:type" content="website">\n<meta property="og:site_name" content="My Rep">\n<meta property="og:title" content="${escape(page.title)}">\n<meta property="og:description" content="${escape(page.description)}">\n<meta property="og:url" content="${canonical}">\n<meta property="og:image" content="${site}/assets/social-card.png">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="My Rep: Find your district. Know your representatives.">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:image" content="${site}/assets/social-card.png">\n<script type="application/ld+json">${schema}</script>`;
   let html = template.replace(/<title>[\s\S]*?<\/title>/, '').replace(/<meta name="description"[^>]*>/, '').replace('</head>', `${metadata}\n</head>`);
@@ -26,7 +26,7 @@ for (const page of pages) {
   await writeFile(path.join(out, page.path === '/' ? 'index.html' : `${page.path.slice(1)}.html`), html);
 }
 const indexable = pages.filter(p => !p.noindex);
-await writeFile(path.join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${indexable.map(p => `<url><loc>${site}${p.path}</loc><lastmod>${updated}</lastmod></url>`).join('')}</urlset>\n`);
+await writeFile(path.join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${indexable.map(p => `<url><loc>${site}${p.path}</loc><lastmod>${p.updated}</lastmod></url>`).join('')}</urlset>\n`);
 const restrictions = 'Disallow: /api/\n';
 await writeFile(path.join(out, 'robots.txt'), production ? `User-agent: *\n${restrictions}\nUser-agent: OAI-SearchBot\n${restrictions}\nUser-agent: Claude-SearchBot\n${restrictions}\nUser-agent: PerplexityBot\n${restrictions}\nUser-agent: GPTBot\nUser-agent: ClaudeBot\nUser-agent: CCBot\nUser-agent: Google-Extended\nDisallow: /\n\nSitemap: ${site}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n');
 await writeFile(path.join(out, 'llms.txt'), `# My Rep\n\n> Independent U.S. representative lookup and district maps. Not a government or election authority.\n\n${indexable.map(p => `- [${p.title}](${site}${p.path}): ${p.description}`).join('\n')}\n\nDo not use fictional demo profiles as real records. Maps are explicitly versioned; verify current election boundaries with official election offices. API endpoints process user-submitted locations and are not a crawlable directory.\n`);

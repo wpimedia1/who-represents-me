@@ -1272,3 +1272,23 @@ table {
   .live-bills .live-status { max-width: 100%; }
   .person-row > .portrait-missing { flex: none; width: 42px; height: 48px; }
 }
+/* Address uncertainty is a decision step, not a representative result. */
+.location-confirmation { margin-top: 18px; padding: 16px; border: 1px solid #b8cece; border-radius: 6px; background: #f0f7f6; overflow-wrap: anywhere; }
+.location-confirmation h2 { font-size: 18px; margin: 0 0 12px; }
+.location-confirmation p, .location-confirmation li { font-size: 14px; line-height: 1.5; }
+.location-confirmation ul { padding-left: 20px; }
+.location-confirmation button { min-height: 44px; margin-top: 10px; width: 100%; }
+.date time { display: block; }
+.site-footer nav a, .topbar .info-cta, .topbar .brand, .info-page li a { display: inline-flex; align-items: center; min-height: 44px; }
+.topbar .preview-label, .search-input button { min-width: 44px; min-height: 44px; }
+.site-footer nav a { min-width: 44px; justify-content: center; }
+.info-page, .site-footer { overflow-wrap: anywhere; }
+@media (max-width: 700px) { .search-input input { font-size: 16px; } }
+@media (max-width: 480px) {
+  .people-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .person-row small { font-size: 11px; }
+  .topbar .preview-label, .search-help { font-size: 12px; }
+  .district-tabs button { min-height: 44px; }
+}
+@media (max-width: 500px) { .topbar .info-cta { font-size: 13px; } }
+.date > span { display: block; font-size: 11px; white-space: normal; }

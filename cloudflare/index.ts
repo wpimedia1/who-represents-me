@@ -3,6 +3,9 @@ import { CivicService, ServiceError, object, type Keys } from './service';
 import security from './generated/security.json';
 
 export type Env = Cloudflare.Env & Keys & { LOCAL_DEV?: string };
+export function healthStatus(env: Keys) {
+  return { status: 'ok', runtime: 'cloudflare-workers', provider_checks_performed: false, configuration: { openstates_key_present: Boolean(env.OPEN_API_KEY), congress_key_present: Boolean(env.CONGRESS_API_KEY) } };
+}
 export async function readBody(request: Request): Promise<Record<string, unknown>> {
   if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type') || '')) throw new ServiceError('A JSON request is required.', 415);
   if (Number(request.headers.get('content-length')) > 4096) throw new ServiceError('Request body exceeds 4096 bytes.', 413);
@@ -95,7 +98,7 @@ export default {
       const redirect = canonicalRedirect(request, env);
       if (redirect) response = redirect;
       else if (url.pathname.startsWith('/api/')) {
-        if (url.pathname === '/api/health' && ['GET', 'HEAD'].includes(request.method)) response = Response.json({ status: 'ok', lookup_configured: Boolean(env.OPEN_API_KEY), runtime: 'cloudflare-workers' });
+        if (url.pathname === '/api/health' && ['GET', 'HEAD'].includes(request.method)) response = Response.json(healthStatus(env));
         else if (!['/api/lookup', '/api/details'].includes(url.pathname)) throw new ServiceError('API route not found.', 404);
         else if (request.method !== 'POST') throw new ServiceError('Use POST for this API route.', 405);
         else {

@@ -1,9 +1,17 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { SELF, env, runInDurableObject, evictDurableObject, reset } from 'cloudflare:test';
-import { canonicalRedirect, readBody } from './index';
+import { canonicalRedirect, healthStatus, readBody } from './index';
 const site = (env as any).SITE_URL;
 afterEach(async () => { await reset(); });
 describe('production routes', () => {
+  it.each([{}, { OPEN_API_KEY: 'invalid-secret' }, { CONGRESS_API_KEY: 'invalid-secret' }, { OPEN_API_KEY: 'invalid-secret', CONGRESS_API_KEY: 'other-secret' }])('health reports presence, never provider validity: %s', keys => {
+    const result = healthStatus(keys);
+    expect(result.configuration.openstates_key_present).toBe(Boolean(keys.OPEN_API_KEY));
+    expect(result.configuration.congress_key_present).toBe(Boolean(keys.CONGRESS_API_KEY));
+    expect(result.provider_checks_performed).toBe(false);
+    expect(JSON.stringify(result)).not.toContain('secret');
+    expect(result).not.toHaveProperty('lookup_configured');
+  });
   it.each(['/', '/about', '/how-it-works', '/data-sources', '/privacy', '/demo', '/404.html'])('uses My Rep consistently at %s', async path => {
     const response = await SELF.fetch(`${site}${path}`);
     const html = await response.text();

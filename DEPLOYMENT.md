@@ -39,6 +39,17 @@ Five indexable pages: `/`, `/about`, `/how-it-works`, `/data-sources`, `/privacy
 
 `build-info.json` identifies source commit, source-tree hash, build time, dirty state, and site. `RELEASE_VERIFICATION.md` records the deployed version and exact verification scope. Evidence-only report changes are excluded from the source-tree hash, so a later documentation commit can be distinguished from a code change.
 
+## Verification and Map Rollover
+
+Run `node scripts/smoke-address.mjs https://your-origin` separately from the named control, at least two seconds apart. Check the current street result, not a hardcoded expectation that the geocoder always returns a particular typo. Never publish confirmation tokens.
+
+`/api/health` reports Worker liveness and `configuration.openstates_key_present` and `configuration.congress_key_present`. The response explicitly says `provider_checks_performed: false`; it makes no claims about key validity, encryption, provider quotas or data. Use the two live commands above. Require the matching public manifest and a successful exit, not merely a saved report. Only use the named public controls, not personal addresses.
+
+1. Check [source configuration](shared/map-sources.json) against [Census archive](https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS2025/MapServer) and [current layers](https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Legislative/MapServer). On December 11 the latter already described the 120th Congress. Do not substitute it mid-term. Verify layer titles, polygon type, GEOID, CDSESSN, geometry and point containment. Metadata is rechecked every five minutes; cache identity includes source, vintage and revision.
+2. At the [Fort Pierce City Hall](https://www.cityoffortpierce.com/1055/Contact-Us) point (27.4475837, -80.3258117), archived layer 54 returned 119/1221 and incoming layer 4 returned 120/1221, with different land areas. At (25.9395, -81.7285), those layers returned 119/1219 and 120/1222. Recheck both; matching numbers alone cannot validate a redraw. Archived layers 56, 58 and 80 returned 12029, 12084 and 12 at City Hall.
+3. Confirm the [constitutional term start](https://constitution.congress.gov/constitution/amendment-20/), [representative](https://www.congress.gov/member/brian-mast/M001199) and [district](https://mast.house.gov/our-district/) independently. The current U.S. House interval ends 2027-01-03 17:00 UTC. Suppress an expired, missing or conflicting outline; retain separately available records. No automatic switch or prediction of the next roster.
+4. Once effective, review source URL, revision, dates, labels, controls and their references together. Check state vintages separately. Run all gates including real provider/browser checks, then record the deployed version, source and observations. Keep historical demo geometry and its labels separate.
+
 ## Restore and Agent Tools
 
 Restore branch `restore/pre-production-cleanup-2026-12-07` preserves the pre-cleanup implementation; older code remains in Git history. Restoring a broken historical deployment is not a working rollback. Durable Object migrations/data do not roll back with code; preserve compatible bindings/classes and never delete the namespace as a rollback shortcut.

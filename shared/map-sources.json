@@ -1,0 +1,8 @@
+{
+  "revision": "acs2025-reviewed-2026-12-11",
+  "reviewedOn": "2026-12-11",
+  "congress": { "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS2025/MapServer/54", "name": "119th Congressional Districts", "vintage": "119th Congress", "session": "119", "validFrom": "2025-01-03T17:00:00Z", "validUntil": "2027-01-03T17:00:00Z" },
+  "senate": { "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS2025/MapServer/56", "name": "2024 State Legislative Districts - Upper", "vintage": "2024 state legislative districts" },
+  "house": { "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS2025/MapServer/58", "name": "2024 State Legislative Districts - Lower", "vintage": "2024 state legislative districts" },
+  "federal-senate": { "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_ACS2025/MapServer/80", "name": "States", "vintage": "2025 state boundaries" }
+}

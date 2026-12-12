@@ -1,5 +1,13 @@
 # Change History
 
+## 2026-12-11: Address Precision and Release Verification
+
+- Require one-time confirmation for uncertain or conflicting address matches; preserve approximate labels, keyboard access, cancellation and refresh safety.
+- Separate key presence from provider success. Require both state and federal details, authoritative identifiers, valid containing polygons and successful attributed bill fetches in release checks.
+- Pin current-term Census geometry to the reviewed archive, guard expiry and metadata changes, and keep historical sample labels separate.
+- Distinguish legislative action dates from provider record edits. Align visible review dates, structured data and sitemap; check all five public pages across four widths.
+- Correct published GitHub About description and homepage. See [repair status](REPAIR_PLAN.md) and [release evidence](RELEASE_VERIFICATION.md) for actual deployment results.
+
 ## 2026-12-09: Native Fetch and Location Input
 
 - Disabled the public workers.dev address at the owner's request; my-rep.app remains the only maintained public address. Preview URLs remain disabled. Added deployment-configuration assertions to prevent accidental re-enabling.

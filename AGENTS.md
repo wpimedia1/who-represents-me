@@ -7,3 +7,5 @@ Cloudflare Workers is the sole supported application runtime. Preserve the chose
 Announce edits. Verify dependencies and callers before deleting files. Preserve user changes and private local configuration. Build/test results must be distinguished from deployed behavior and actual provider validation. The owner configures production keys after application delivery; do not upload or ask for their values.
 
 Run root npm run verify and dependency audits. For deployment, verify the public artifact and record source/version provenance. Do not claim fixture tests prove live provider access. Keep README, contributor/deployment guides, changelog, and release evidence consistent with the source and deployment.
+
+For the December 9 audit repairs, follow REPAIR_PLAN.md. Update every issue's status and local/deployed evidence after work; do not mark an issue verified from fixtures or a successful build alone.

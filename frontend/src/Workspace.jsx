@@ -375,7 +375,7 @@ export default function Workspace() {
                     <tr>
                       <th>Bill</th>
                       <th>Title</th>
-                      <th>Updated</th>
+                      <th>Sample date</th>
                       <th>Status</th>
                       <th>
                         <span className="sr-only">Details</span>
